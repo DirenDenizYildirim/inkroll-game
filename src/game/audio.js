@@ -12,6 +12,7 @@ const MOODS = {
   title: { root: 62, bpm: 76, chords: [0, 9, 5, 7], seed: 3 },
   w1: { root: 62, bpm: 86, chords: [0, 9, 5, 7], seed: 11 }, // D: bright, Arles sun
   w2: { root: 57, bpm: 72, chords: [0, 8, 3, 7], seed: 23, scale: [0, 2, 3, 7, 8] }, // A hirajoshi: Edo mountains and sea
+  w3: { root: 60, bpm: 92, chords: [0, 7, 2, 9], seed: 37, scale: [0, 2, 4, 6, 9] }, // C with a raised fourth, roots climbing in fifths: Provence, built up
 };
 
 export class Sound {

@@ -251,3 +251,40 @@ and II also needed it: slow respawns let the ink of a long bridge fade under the
 The same check found one Room III checkpoint inside the rock of a slope, and one in II.6
 that respawned the hero rolling the wrong way along a leftward leg; both are fixed. It
 changes where the hero restarts, not how it moves: the contact model is untouched.
+
+**36. A stroke that starts just above the ground starts on it.** Room III's ramps begin on
+the floor in front of a step. A hand puts the pen down a few pixels high as often as low.
+A line that starts 4 cm above the floor is a lip the hero hits rather than a ramp it
+rolls onto: it pops into the air and loses about a third of its speed, and then a step it
+should have cleared stops it. So the first point of a stroke settles onto a ground top
+up to 8 cm below it (`PEN_SETTLE`, src/run.js). A point inside the ground, under a ceiling
+or higher up is left alone. The input is recorded raw and settled again on replay, so
+replays stay exact. All solutions still replay. I.4's recorded line moved a few
+centimetres, and one of its seeds moved with it; the test scene was solved again. This
+is a feel aid of the game layer, like the lazy brush: the contact model is untouched.
+
+**37. Guide ramps aim above the step.** The intended line for a step used to end exactly
+on the step's top. A person aims a little above the top, and the stand-in player's
+errors are symmetric about the guide, so half its ramps ended low and caught the corner.
+The guide ramps now end 7 cm above the top. That is both a fairer stand-in and the line
+the hint shows a player after three falls.
+
+**38. The stand-in player follows the pilot's rules.** `tools/sloppy.mjs` ignored a guide's
+`below` and `back`, so it could not play II.6 (0% before, 96% now). After a respawn it
+only re-armed guides to the right of the checkpoint's line, so a ramp drawn just before a
+checkpoint never came back, and it fell at that step forever. It now re-arms what the
+pilot re-arms, plus any stroke still ahead of the hero. When the hero has not moved for
+2 s (a short ramp has faded and left it against a step), it goes back to the checkpoint,
+as the game offers, and that counts as a fall. One reading is left as it is: II.2 shows
+4% clean. The stand-in dashes whenever the hero pauses for 0.4 s, which it does on
+landing in the first hole, and the dash carries it fast into the second drop, the one that
+needs no brake at the speed the room expects. A person who dashes there meets what the
+level teaches, which is to read the speed, so the level stays.
+
+**39. Room III: steps, and the fling after them.** A ramp and a dash throw the hero about
+5 m. Two rules came out of the first drafts. A step needs room to land before the next
+ramp, because a landing on a ramp kills the speed. Two dashed steps need room for the
+dash to come back. Thorns on a riser make a short ramp a fall rather than a stall, so
+they come in at III.2, after an opening level without them. III.6's high road is the
+first alternate route. Its seeds and its par belong to the bold road, and a fall from it
+lands on the safe road. Details in docs/WORLD3.md.
