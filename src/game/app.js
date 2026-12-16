@@ -466,7 +466,7 @@ export class App {
         h('h2', { class: 'ml-title' }, entry.name),
         art ? h('p', { class: 'ml-artist' }, `${art.artist}, ${art.year}`) : null,
         art && art.note ? h('p', { class: 'ml-note' }, art.note) : null,
-        h('p', { class: 'ml-medium' }, 'Woodcut after the painting, two blocks and key, with one red line by you.'),
+        h('p', { class: 'ml-medium' }, `Woodcut after the ${art && art.after === 'print' ? 'print' : 'painting'}, two blocks and key, with one red line by you.`),
         // pencilled as under a trial print: the proof mark at the left, the signature at the right
         h('p', { class: 'ml-proof', 'aria-label': 'Artist’s proof, signed Roly' }, h('span', {}, 'A/P'), h('span', {}, TITLE)),
         h('dl', { class: 'ml-stats' },
@@ -552,7 +552,7 @@ export class App {
         h('h2', {}, NAME),
         h('p', {}, 'A pill bug rolls through a gallery of woodcuts. You cannot steer it: you can only lay short-lived lines of red ink in its way, and give it a push.'),
         h('p', {}, 'An artist’s proof is the trial print a printmaker pulls before the edition. Here every print waits for one last block, the red one, and you carve it.'),
-        h('p', {}, 'Every picture, sound and level is made in code for this game. The backdrops are woodcut re-compositions after paintings in the public domain; Room I is after Vincent van Gogh (1853–1890).'),
+        h('p', {}, `Every picture, sound and level is made in code for this game. The backdrops are woodcut re-compositions after paintings and prints in the public domain: ${this.campaign.rooms.map((r) => `${r.room} after ${r.artist}${r.years ? ` (${r.years})` : ''}`).join('; ')}.`),
         h('p', {}, 'The rolling physics is a port of the inkroll research environment, kept identical to it and checked by its tests.'),
         h('nav', { class: 'menu' }, this.btn('Back', () => this.showTitle(), 'primary back'))));
     this.setScreen(el, 'title');

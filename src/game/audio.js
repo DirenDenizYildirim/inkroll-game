@@ -11,6 +11,7 @@ const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const MOODS = {
   title: { root: 62, bpm: 76, chords: [0, 9, 5, 7], seed: 3 },
   w1: { root: 62, bpm: 86, chords: [0, 9, 5, 7], seed: 11 }, // D: bright, Arles sun
+  w2: { root: 57, bpm: 72, chords: [0, 8, 3, 7], seed: 23, scale: [0, 2, 3, 7, 8] }, // A hirajoshi: Edo mountains and sea
 };
 
 export class Sound {
@@ -249,7 +250,8 @@ export class Sound {
       }
       // marimba: a wandering pentatonic line with rests, denser on the beat
       if (rand() < (s % 2 === 0 ? 0.62 : 0.3)) {
-        const deg = PENTA[Math.floor(rand() * 5)] + (rand() < 0.3 ? 12 : 0);
+        const scale = mood.scale || PENTA;
+        const deg = scale[Math.floor(rand() * scale.length)] + (rand() < 0.3 ? 12 : 0);
         this.marimba(mood.root + deg, { t, peak: 0.09 + rand() * 0.04, out: m.bus, decay: 0.6 });
       }
       // a brushed shaker on the off-beats
