@@ -2,7 +2,7 @@
   "format": 1,
   "id": "w2-6",
   "name": "Mishima Pass in Kai Province",
-  "par": 22.5,
+  "par": 16,
   "backdrop": "mishima-pass",
   "start": [-0.5, 10.2],
   "goal": [14.6, -5.45, 15.4, -4.05],
@@ -52,6 +52,7 @@
   "guides": [
     { "at": 3, "pts": [[10.07, 6.65], [10.07, 7.28], [10.08, 7.9]] },
     { "at": 3.4, "below": 5.3, "back": true, "dash": true, "show": "always" },
-    { "at": 5, "below": 0.9, "pts": [[10.07, -3.25], [10.07, -2.62], [10.08, -2]] }
+    { "at": 5, "below": 0.9, "pts": [[10.07, -3.25], [10.07, -2.62], [10.08, -2]] },
+    { "at": 9.5, "below": -3.75, "dash": true }
   ]
 }
