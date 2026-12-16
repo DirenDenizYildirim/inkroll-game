@@ -1,8 +1,8 @@
 // World <-> screen mapping and a camera that follows the hero.  World units are metres,
 // y up; screen units are CSS pixels, y down.
 
-export const VIEW_H = 9; // metres of world visible vertically on a wide screen
-export const VIEW_W_MIN = 14; // at least this much horizontally on a narrow one
+export const VIEW_H = 8; // metres of world visible vertically on a wide screen
+export const VIEW_W_MIN = 12; // at least this much horizontally on a narrow one
 
 export class Camera {
   constructor() {

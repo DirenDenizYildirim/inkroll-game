@@ -7,7 +7,7 @@
 // fraction of H where the level's ground usually sits: anything below it is mostly hidden
 // behind terrain, so the subject lives above.
 
-import { gouge, taper, handCut, polygon, streamlines, rng } from '../print.js';
+import { gouge, taper, polygon, streamlines, rng } from '../print.js';
 
 export const BLUE = '#2E4E94';
 export const YELLOW = '#E5B53F';
@@ -223,5 +223,3 @@ export const VAN_GOGH = {
   },
 };
 
-export { star, cypress, houses, hillLine, INKS };
-void handCut;

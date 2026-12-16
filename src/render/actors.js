@@ -1,0 +1,306 @@
+// Everything that moves, drawn every frame in the woodcut's colours: the hero (Roly), the
+// player's ink, seeds, burrs, checkpoint banners, guides and the pen.  All functions take a
+// context whose transform maps world metres with y up (see scene.js).
+
+import { PAPER, KEY, RED, rng, gouge } from './print.js';
+
+// ---- Roly --------------------------------------------------------------------------------
+
+// angle: visual spin, clockwise positive (rolling right).  pose: roll | dash | air | bonk | hold
+export function drawHero(c, x, y, r, angle, pose = 'roll') {
+  c.save();
+  c.translate(x, y);
+  c.scale(1, -1); // local frame: y down, like the sketches
+  c.lineCap = 'round';
+  if (pose === 'bonk') {
+    heroFlat(c, r);
+    c.restore();
+    return;
+  }
+  c.fillStyle = KEY;
+  c.beginPath();
+  c.arc(0, 0, r, 0, Math.PI * 2);
+  c.fill();
+  // plates: cream bands radiating from just off-centre, black seams between them
+  c.save();
+  c.rotate(angle);
+  c.beginPath();
+  c.arc(0, 0, r * 0.9, 0, Math.PI * 2);
+  c.clip();
+  c.fillStyle = PAPER;
+  const n = 6;
+  for (let k = 0; k < n; k++) {
+    const a0 = -Math.PI / 2 + (k / n) * Math.PI;
+    const a1 = -Math.PI / 2 + ((k + 1) / n) * Math.PI;
+    c.beginPath();
+    c.moveTo(-r * 0.15, 0);
+    c.arc(-r * 0.15, 0, r * 1.2, a0 + 0.08, a1 - 0.08);
+    c.closePath();
+    c.fill();
+  }
+  c.restore();
+  // the seam where it tucks in, turning with the spin: antennae, an eye, legs
+  const tx = Math.cos(angle + Math.PI);
+  const ty = Math.sin(angle + Math.PI);
+  const nx = -ty;
+  const ny = tx;
+  const sx = tx * r * 0.82;
+  const sy = ty * r * 0.82;
+  c.fillStyle = KEY;
+  c.strokeStyle = KEY;
+  c.beginPath();
+  c.ellipse(sx, sy, r * 0.32, r * 0.2, angle + Math.PI / 2, 0, Math.PI * 2);
+  c.fill();
+  c.lineWidth = r * 0.07;
+  const sweep = pose === 'dash' ? -0.9 : pose === 'air' ? 0.6 : 0;
+  for (const side of [-1, 1]) {
+    c.beginPath();
+    c.moveTo(sx + nx * side * r * 0.1, sy + ny * side * r * 0.1);
+    c.quadraticCurveTo(sx + tx * r * 0.45, sy + ty * r * 0.45, sx + tx * r * 0.65 + nx * side * r * (0.35 + sweep * 0.2), sy + ty * r * 0.65 + ny * side * r * (0.35 + sweep * 0.2));
+    c.stroke();
+  }
+  if (pose === 'air' || pose === 'hold') {
+    c.lineWidth = r * 0.06;
+    for (let k = -2; k <= 2; k++) {
+      const bx = sx + nx * k * r * 0.12;
+      const by = sy + ny * k * r * 0.12;
+      c.beginPath();
+      c.moveTo(bx, by);
+      c.lineTo(bx + tx * r * 0.3 + (k % 2) * r * 0.05, by + ty * r * 0.3 + r * 0.05);
+      c.stroke();
+    }
+  }
+  const ex = sx + nx * r * 0.06;
+  const ey = sy + ny * r * 0.06;
+  c.fillStyle = PAPER;
+  c.beginPath();
+  c.arc(ex, ey, r * 0.14, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = KEY;
+  c.strokeStyle = KEY;
+  if (pose === 'dash') {
+    c.lineWidth = r * 0.07;
+    c.beginPath();
+    c.moveTo(ex - r * 0.1, ey);
+    c.lineTo(ex + r * 0.1, ey);
+    c.stroke();
+  } else {
+    c.beginPath();
+    c.arc(ex + r * 0.04, ey - (pose === 'air' ? r * 0.04 : 0), r * 0.07, 0, Math.PI * 2);
+    c.fill();
+  }
+  // a carved highlight on the upper left, fixed to the light, not the spin
+  c.strokeStyle = PAPER;
+  c.lineWidth = r * 0.06;
+  c.beginPath();
+  c.arc(0, 0, r * 0.95, -Math.PI * 0.85, -Math.PI * 0.5);
+  c.stroke();
+  c.restore();
+}
+
+// Knocked flat on its back, legs up.
+function heroFlat(c, r) {
+  c.fillStyle = KEY;
+  c.beginPath();
+  c.ellipse(0, r * 0.55, r * 1.2, r * 0.5, 0, Math.PI, 0);
+  c.closePath();
+  c.fill();
+  c.strokeStyle = PAPER;
+  c.lineWidth = r * 0.07;
+  for (let k = 0; k < 6; k++) {
+    const lx = -r * 0.85 + k * r * 0.34;
+    c.beginPath();
+    c.moveTo(lx, r * 0.5);
+    c.lineTo(lx + r * 0.05, r * 0.2 - Math.abs(k - 2.5) * r * 0.06);
+    c.stroke();
+  }
+  c.strokeStyle = KEY;
+  c.lineWidth = r * 0.07;
+  for (let k = 0; k < 7; k++) {
+    const lx = -r * 0.75 + k * r * 0.25;
+    c.beginPath();
+    c.moveTo(lx, r * 0.1);
+    c.lineTo(lx + (k % 2 ? 0.08 : -0.08) * r, -r * 0.35 - (k % 3) * r * 0.06);
+    c.stroke();
+  }
+  c.strokeStyle = KEY;
+  c.lineWidth = r * 0.05;
+  c.beginPath();
+  c.arc(r * 1.0, r * 0.25, r * 0.13, 0, Math.PI * 1.6);
+  c.stroke();
+}
+
+// ---- the player's ink ------------------------------------------------------------------
+
+// Fresh ink prints solid; as a piece ages it thins and chips into pieces, flecked with paper.
+export function drawInk(c, segs, frame, lifeFrames, width = 0.1) {
+  c.lineCap = 'round';
+  c.strokeStyle = RED;
+  for (const s of segs) {
+    if (!s._chip) {
+      const r = rng((Math.round(s.ax * 997) * 31 + Math.round(s.ay * 991) * 17 + s.born) >>> 0);
+      s._chip = Array.from({ length: 24 }, r);
+    }
+    const ch = s._chip;
+    const age = Math.min(1, (frame - s.born) / lifeFrames);
+    const pieces = age < 0.55 ? 1 : 1 + Math.floor((age - 0.55) * 9);
+    const fade = age < 0.55 ? 1 : 1 - (age - 0.55) * 1.1;
+    c.globalAlpha = Math.max(0.25, fade);
+    for (let p = 0; p < pieces; p++) {
+      const t0 = p / pieces + (pieces > 1 ? ch[p % 24] * 0.12 : 0);
+      const t1 = (p + 1) / pieces - (pieces > 1 ? 0.1 + ch[(p + 7) % 24] * 0.25 * age : 0);
+      if (t1 <= t0) continue;
+      c.lineWidth = width * (0.55 + 0.45 * Math.min(1, (1 - age) * 1.8)) * (0.92 + ch[(p + 3) % 24] * 0.16);
+      c.beginPath();
+      c.moveTo(s.ax + (s.bx - s.ax) * t0, s.ay + (s.by - s.ay) * t0);
+      c.lineTo(s.ax + (s.bx - s.ax) * t1, s.ay + (s.by - s.ay) * t1);
+      c.stroke();
+    }
+    // paper flecks where the block didn't take
+    c.globalAlpha = 1;
+    c.fillStyle = PAPER;
+    const nf = 2 + Math.floor(age * 6);
+    for (let k = 0; k < nf; k++) {
+      const t = ch[(k * 3) % 24];
+      const o = (ch[(k * 5 + 1) % 24] - 0.5) * width * 0.5;
+      const fx = s.ax + (s.bx - s.ax) * t;
+      const fy = s.ay + (s.by - s.ay) * t + o;
+      c.fillRect(fx, fy, width * 0.12, width * 0.12);
+    }
+  }
+  c.globalAlpha = 1;
+}
+
+// ---- level objects -----------------------------------------------------------------------
+
+export function drawSeed(c, x, y, s, t, i) {
+  const bob = Math.sin(t * 2.2 + i * 1.7) * 0.03;
+  c.save();
+  c.translate(x, y + bob);
+  c.rotate(-0.3);
+  c.fillStyle = KEY;
+  c.beginPath();
+  c.ellipse(0, 0, s * 0.55, s * 0.75, 0, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = KEY;
+  c.lineWidth = s * 0.12;
+  c.beginPath();
+  c.moveTo(-s * 0.15, s * 0.72);
+  c.quadraticCurveTo(s * 0.1, s * 1.2, s * 0.4, s * 1.0);
+  c.stroke();
+  c.fillStyle = PAPER;
+  gouge(c, -s * 0.18, s * 0.4, -s * 0.32, -s * 0.35, s * 0.07);
+  gouge(c, s * 0.02, s * 0.5, -s * 0.05, -s * 0.5, s * 0.05);
+  c.restore();
+  // a slow carved shimmer of rays
+  c.fillStyle = KEY;
+  const k0 = Math.floor(t * 3 + i) % 6;
+  for (let k = 0; k < 6; k++) {
+    if (k === k0) continue;
+    const th = (k / 6) * Math.PI * 2 + 0.3;
+    gouge(c, x + Math.cos(th) * s * 1.15, y + bob + Math.sin(th) * s * 1.15, x + Math.cos(th) * s * 1.5, y + bob + Math.sin(th) * s * 1.5, s * 0.06);
+  }
+}
+
+export function drawBurr(c, x, y, R, spin = 0) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(spin);
+  c.fillStyle = KEY;
+  c.beginPath();
+  for (let k = 0; k < 18; k++) {
+    const th = (k / 18) * Math.PI * 2;
+    const th2 = th + Math.PI / 18;
+    c.lineTo(Math.cos(th) * R * 1.32, Math.sin(th) * R * 1.32);
+    c.lineTo(Math.cos(th2) * R * 0.9, Math.sin(th2) * R * 0.9);
+  }
+  c.closePath();
+  c.fill();
+  c.beginPath();
+  c.arc(0, 0, R * 0.72, 0, Math.PI * 2);
+  c.clip();
+  c.fillStyle = PAPER;
+  for (let s = -R * 2; s < R * 2; s += R * 0.32) gouge(c, s, -R, s + R, R, R * 0.06);
+  c.restore();
+}
+
+export function drawThread(c, x, y0, y1) {
+  c.strokeStyle = KEY;
+  c.lineWidth = 0.02;
+  c.beginPath();
+  c.moveTo(x, y0);
+  c.lineTo(x, y1);
+  c.stroke();
+}
+
+export function drawDropLine(c, x, y0, y1) {
+  c.fillStyle = KEY;
+  for (let y = y0; y > y1; y -= 0.16) c.fillRect(x - 0.012, y - 0.05, 0.024, 0.05);
+}
+
+// A carved post with a banner; `raised` 0..1 animates it up when reached.
+export function drawCheckpoint(c, x, y, raised) {
+  c.fillStyle = KEY;
+  c.fillRect(x - 0.03, y, 0.06, 1.2);
+  c.beginPath();
+  c.ellipse(x, y, 0.16, 0.05, 0, 0, Math.PI * 2);
+  c.fill();
+  const top = y + 0.45 + 0.73 * raised;
+  const len = 0.25 + 0.37 * raised;
+  c.beginPath();
+  c.moveTo(x + 0.02, top);
+  c.lineTo(x + len, top - 0.04);
+  c.lineTo(x + len - 0.12 * raised, top - 0.16);
+  c.lineTo(x + len, top - 0.3);
+  c.lineTo(x + 0.02, top - 0.28);
+  c.closePath();
+  c.fill();
+  if (raised > 0.5) {
+    c.fillStyle = PAPER;
+    c.beginPath();
+    c.moveTo(x + 0.06, top - 0.05);
+    c.lineTo(x + len - 0.12, top - 0.08);
+    c.lineTo(x + len - 0.2, top - 0.15);
+    c.lineTo(x + len - 0.12, top - 0.24);
+    c.lineTo(x + 0.06, top - 0.23);
+    c.closePath();
+    c.fill();
+    c.fillStyle = KEY;
+    c.beginPath();
+    c.arc(x + 0.2, top - 0.15, 0.035, 0, Math.PI * 2);
+    c.fill();
+  }
+}
+
+// A guide: the designer's line, as a dotted carving.
+export function drawGuide(c, pts, alpha, t) {
+  c.save();
+  c.globalAlpha = alpha;
+  c.fillStyle = KEY;
+  const off = (t * 0.4) % 0.2;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1];
+    const [bx, by] = pts[i];
+    const len = Math.hypot(bx - ax, by - ay);
+    for (let s = off; s < len; s += 0.2) {
+      const t0 = s / len;
+      const t1 = Math.min(1, (s + 0.09) / len);
+      gouge(c, ax + (bx - ax) * t0, ay + (by - ay) * t0, ax + (bx - ax) * t1, ay + (by - ay) * t1, 0.02);
+    }
+  }
+  c.restore();
+}
+
+export function drawPen(c, x, y, dry) {
+  c.strokeStyle = dry ? 'rgba(28,24,20,0.35)' : KEY;
+  c.lineWidth = 0.02;
+  c.beginPath();
+  c.arc(x, y, 0.15, 0, Math.PI * 2);
+  c.stroke();
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    c.beginPath();
+    c.moveTo(x + dx * 0.19, y + dy * 0.19);
+    c.lineTo(x + dx * 0.25, y + dy * 0.25);
+    c.stroke();
+  }
+}

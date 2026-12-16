@@ -1,5 +1,5 @@
-// Entry point.  For now: load one level (?level=<id>, default "blank") and play it in the
-// plain developer view.
+// Entry point.  For now: load one level (?level=<id>) and play it with the woodcut renderer.
+// ?pilot=1 lets the guide pilot play; ?at=<seconds> fast-forwards (for screenshots).
 
 import { compileLevel } from './level.js';
 import { loadLevelFile } from './levels.js';
@@ -7,47 +7,67 @@ import { Run } from './run.js';
 import { Camera } from './camera.js';
 import { Input } from './input.js';
 import { Loop } from './loop.js';
-import { drawDev } from './devview.js';
+import { SceneRenderer } from './render/scene.js';
+import { pilot } from './pilot.js';
 
 async function boot() {
   const canvas = document.getElementById('view');
-  const ctx = canvas.getContext('2d');
   const cam = new Camera();
   const params = new URLSearchParams(location.search);
   const id = params.get('level') || 'blank';
   const level = compileLevel(await loadLevelFile(id));
+  const scene = new SceneRenderer(canvas);
+  scene.setLevel(level);
   let run = new Run(level);
+  // ?pilot=1: feed the pilot's recorded inputs back frame by frame
+  const tape = params.get('pilot') ? pilot(level).inputs : null;
+  const player = () => {
+    let k = 0;
+    return (r) => {
+      while (k < tape.length && tape[k][0] === r.frame) r.input(tape[k++].slice(1));
+    };
+  };
+  let auto = tape ? player() : null;
   let snap = true;
+  const pen = { x: 0, y: 0, down: false, dry: false };
 
   const resize = () => {
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.round(window.innerWidth * dpr);
-    canvas.height = Math.round(window.innerHeight * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    scene.resize(window.innerWidth, window.innerHeight, dpr);
     cam.resize(window.innerWidth, window.innerHeight);
   };
   window.addEventListener('resize', resize);
   resize();
   new Input(canvas, cam, {
-    penDown: (x, y) => run.input(['d', x, y]),
-    penMove: (x, y) => run.input(['m', x, y]),
-    penUp: () => run.input(['u']),
+    penDown: (x, y) => { run.input(['d', x, y]); Object.assign(pen, { x, y, down: true }); },
+    penMove: (x, y) => { run.input(['m', x, y]); Object.assign(pen, { x, y }); },
+    penUp: () => { run.input(['u']); pen.down = false; },
     action: (name) => {
       if (name === 'dash') run.input(['dash']);
       if (name === 'restart') {
         run = new Run(level);
+        auto = tape ? player() : null;
+        scene.resetRun();
         snap = true;
       }
       if (name === 'pause') loop.paused = !loop.paused;
     },
   });
 
+  const step = () => {
+    if (auto) auto(run);
+    run.step();
+    for (const ev of run.events) {
+      scene.onEvent(ev, run.world);
+      if (ev.type === 'respawn') snap = true;
+    }
+    run.events.length = 0;
+  };
+  const at = Number(params.get('at') || 0);
+  for (let f = 0; f < at * 60; f++) step();
+
   const loop = new Loop({
-    step: () => {
-      run.step();
-      if (run.events.some((e) => e.type === 'respawn')) snap = true;
-      run.events.length = 0;
-    },
+    step,
     // The camera is render-only, so it follows the interpolated ball at display rate.
     draw: (alpha, dt) => {
       const w = run.world;
@@ -55,10 +75,14 @@ async function boot() {
       const y = w.prevBall.y + (w.ball.y - w.prevBall.y) * alpha;
       cam.follow(x, y, w.ball.vx, level.bounds, dt, snap);
       snap = false;
-      drawDev(ctx, cam, w, alpha);
+      pen.dry = w.ink < 0.05;
+      const guides = level.guides.map((g, i) => i).filter((i) => level.guides[i].show === 'always');
+      scene.draw(run, alpha, cam, { dt, pen, guides });
     },
   });
+  if (params.get('still')) loop.paused = true;
   loop.start();
+  window.__game = { run: () => run, cam, scene, loop, step };
   document.documentElement.dataset.ready = '1';
 }
 
