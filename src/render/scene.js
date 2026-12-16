@@ -6,7 +6,7 @@ import { FALLER_ACTIVE, FALLER_PENDING } from '../../engine/world.js';
 import { PAPER } from './print.js';
 import { renderPlate } from './backdrops/index.js';
 import { terrainMarks, TileCache, TILE } from './terrain.js';
-import { drawHero, drawInk, drawSeed, drawBurr, drawThread, drawDropLine, drawCheckpoint, drawGuide, drawPen } from './actors.js';
+import { drawHero, drawInk, drawSeed, drawBurr, drawThread, drawDropLine, drawCheckpoint, drawGuide, drawPen, drawDashMark } from './actors.js';
 import { Effects } from './fx.js';
 
 const R = P.BALL_RADIUS;
@@ -125,7 +125,11 @@ export class SceneRenderer {
     // guides the player is being shown
     for (const gi of ui.guides || []) {
       const g = lv.guides[gi];
-      if (g && g.pts) drawGuide(c, g.pts, 0.55, this.time);
+      if (g && g.pts) drawGuide(c, g.pts, 0.8, this.time);
+      if (g && g.dash) {
+        const gy = groundBelow(lv, g.at, 50);
+        if (gy !== null) drawDashMark(c, g.at, gy + 0.42, 0.75, this.time);
+      }
     }
 
     // checkpoints

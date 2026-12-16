@@ -9,6 +9,7 @@ export class Effects {
     this.parts = [];
     this.rays = [];
     this.trail = [];
+    this.reduced = false; // the "fewer effects" setting: no chips or bursts
   }
 
   clear() {
@@ -18,6 +19,7 @@ export class Effects {
   }
 
   chips(x, y, n, speed, colour = KEY, up = 1) {
+    if (this.reduced) return;
     for (let i = 0; i < n; i++) {
       const th = Math.PI * (0.15 + Math.random() * 0.7);
       const v = speed * (0.4 + Math.random() * 0.8);
@@ -29,6 +31,7 @@ export class Effects {
   }
 
   burst(x, y, r0, r1, n = 10, life = 0.45) {
+    if (this.reduced) return;
     this.rays.push({ x, y, r0, r1, n, t: 0, life, rot: Math.random() * 6 });
   }
 

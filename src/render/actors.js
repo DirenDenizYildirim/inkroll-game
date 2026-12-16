@@ -277,17 +277,62 @@ export function drawGuide(c, pts, alpha, t) {
   c.save();
   c.globalAlpha = alpha;
   c.fillStyle = KEY;
-  const off = (t * 0.4) % 0.2;
+  // carved dashes crawling along the stroke, the way it should be drawn
+  const lens = [];
+  let total = 0;
   for (let i = 1; i < pts.length; i++) {
-    const [ax, ay] = pts[i - 1];
-    const [bx, by] = pts[i];
-    const len = Math.hypot(bx - ax, by - ay);
-    for (let s = off; s < len; s += 0.2) {
-      const t0 = s / len;
-      const t1 = Math.min(1, (s + 0.09) / len);
-      gouge(c, ax + (bx - ax) * t0, ay + (by - ay) * t0, ax + (bx - ax) * t1, ay + (by - ay) * t1, 0.02);
-    }
+    const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    lens.push(l);
+    total += l;
   }
+  const at = (d) => {
+    for (let i = 0; i < lens.length; i++) {
+      if (d <= lens[i] || i === lens.length - 1) {
+        const k = Math.min(1, d / lens[i]);
+        return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k];
+      }
+      d -= lens[i];
+    }
+    return pts[pts.length - 1];
+  };
+  const step = 0.17;
+  for (let d = (t * 0.35) % step; d < total - 0.02; d += step) {
+    const [ax, ay] = at(d);
+    const [bx, by] = at(Math.min(total, d + 0.09));
+    gouge(c, ax, ay, bx, by, 0.05);
+  }
+  // a ghost nib tracing it: "draw here, this way"
+  const period = 1.8;
+  const ph = (t % period) / period;
+  if (ph < 0.75) {
+    const [x, y] = at(total * (ph / 0.75));
+    c.globalAlpha = alpha * Math.min(1, ph * 8, (0.75 - ph) * 8);
+    drawNib(c, x, y);
+  }
+  c.restore();
+}
+
+// A pen nib pointing down-left at (x, y): the brush that lays red ink.
+function drawNib(c, x, y) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(-0.6);
+  c.fillStyle = KEY;
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.lineTo(0.07, 0.16);
+  c.lineTo(0.07, 0.42);
+  c.lineTo(-0.07, 0.42);
+  c.lineTo(-0.07, 0.16);
+  c.closePath();
+  c.fill();
+  c.fillStyle = RED;
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.lineTo(0.045, 0.11);
+  c.lineTo(-0.045, 0.11);
+  c.closePath();
+  c.fill();
   c.restore();
 }
 
@@ -303,4 +348,27 @@ export function drawPen(c, x, y, dry) {
     c.lineTo(x + dx * 0.25, y + dy * 0.25);
     c.stroke();
   }
+}
+
+// "Dash here": three chevrons carved into a little paper plaque standing on the ground,
+// pointing the way.  Shown with the guide that asks for a dash.
+export function drawDashMark(c, x, y, alpha, t) {
+  c.save();
+  c.globalAlpha = alpha;
+  const pulse = 0.5 + 0.5 * Math.sin(t * 5);
+  for (let i = 0; i < 3; i++) {
+    const cx = x - 0.22 + i * 0.2 + pulse * 0.04;
+    c.fillStyle = KEY;
+    c.beginPath();
+    c.moveTo(cx - 0.07, y + 0.13);
+    c.lineTo(cx + 0.07, y);
+    c.lineTo(cx - 0.07, y - 0.13);
+    c.lineTo(cx - 0.02, y - 0.13);
+    c.lineTo(cx + 0.12, y);
+    c.lineTo(cx - 0.02, y + 0.13);
+    c.closePath();
+    c.globalAlpha = alpha * (0.45 + 0.55 * ((i + 1) / 3));
+    c.fill();
+  }
+  c.restore();
 }

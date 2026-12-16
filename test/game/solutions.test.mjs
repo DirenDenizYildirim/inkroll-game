@@ -21,7 +21,7 @@ test('every level file is valid and named after its id', () => {
 });
 
 test('the campaign index lists existing levels, each once', () => {
-  const ids = [...index.worlds.flatMap((w) => w.levels), ...(index.bonus || [])];
+  const ids = [...index.worlds.flatMap((w) => w.levels), ...(index.bonus || []).map((b) => b.id || b)];
   assert.equal(new Set(ids).size, ids.length, 'duplicate level in index');
   for (const id of ids) assert.ok(files.includes(`${id}.json`), `index names missing level ${id}`);
 });

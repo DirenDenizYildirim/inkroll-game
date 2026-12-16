@@ -12,7 +12,7 @@
 //
 //   node tools/build.mjs [--out dist/game.html]
 
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -68,15 +68,12 @@ function bundle(entry) {
     .join('\n\n');
 }
 
+// The campaign's levels (those levels/index.json names); dev and test levels stay out.
+const INDEX = JSON.parse(readFileSync(join(ROOT, 'levels', 'index.json'), 'utf8'));
 function levels() {
-  const dir = join(ROOT, 'levels');
+  const ids = [...INDEX.worlds.flatMap((w) => w.levels), ...(INDEX.bonus || []).map((b) => b.id || b)];
   const out = {};
-  for (const f of readdirSync(dir).sort()) {
-    if (!f.endsWith('.json')) continue;
-    const L = JSON.parse(readFileSync(join(dir, f), 'utf8'));
-    if (!L.id) continue; // not a level (e.g. an index or a solution file)
-    out[L.id] = L;
-  }
+  for (const id of ids) out[id] = JSON.parse(readFileSync(join(ROOT, 'levels', `${id}.json`), 'utf8'));
   return out;
 }
 
@@ -86,6 +83,7 @@ if (!TAG.test(html)) throw new Error('index.html: entry script tag not found');
 const js = [
   '"use strict";',
   `globalThis.__LEVELS__ = ${JSON.stringify(levels())};`,
+  `globalThis.__INDEX__ = ${JSON.stringify(INDEX)};`,
   'const __mod = {};',
   bundle(join(ROOT, 'src', 'main.js')),
 ].join('\n');
