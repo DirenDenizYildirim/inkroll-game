@@ -2,6 +2,7 @@
 // with its HUD and pause menu, the completion label, settings.  One fixed-step loop runs
 // whichever session is on screen.
 
+import { installChrome } from './chrome.js';
 import { P } from '../../engine/params.js';
 import { compileLevel } from '../level.js';
 import { loadLevelFile } from '../levels.js';
@@ -20,7 +21,7 @@ import { h, fmtTime, seal, thumbnail, keyName } from './ui.js';
 // The name is "Roly: Artist's Proof" (DECISIONS 26): the logo sets "Roly" large and
 // "Artist's Proof" under it, as a printmaker pencils A/P under a trial print.
 export const TITLE = 'Roly';
-export const SUBTITLE = "Artist's Proof";
+export const SUBTITLE = 'Artist\u2019s Proof';
 export const NAME = `${TITLE}: ${SUBTITLE}`;
 const READY_S = 1.4; // the level's title card, before the hero sets off
 const LABEL_DELAY_S = 1.1; // from touching the goal to the label
@@ -129,6 +130,7 @@ export class App {
     });
     this.input.enabled = false;
     this.applySettings();
+    installChrome(document);
     this.buildShell();
     const unlock = () => this.sound.unlock();
     window.addEventListener('pointerdown', unlock, true);
@@ -465,6 +467,8 @@ export class App {
         art ? h('p', { class: 'ml-artist' }, `${art.artist}, ${art.year}`) : null,
         art && art.note ? h('p', { class: 'ml-note' }, art.note) : null,
         h('p', { class: 'ml-medium' }, 'Woodcut after the painting, two blocks and key, with one red line by you.'),
+        // pencilled as under a trial print: the proof mark at the left, the signature at the right
+        h('p', { class: 'ml-proof', 'aria-label': 'Artist’s proof, signed Roly' }, h('span', {}, 'A/P'), h('span', {}, TITLE)),
         h('dl', { class: 'ml-stats' },
           h('dt', {}, 'Time'), h('dd', {}, fmtTime(run.time), news.bestTime && !news.first ? h('span', { class: 'new' }, ' new best') : null),
           h('dt', {}, 'Par'), h('dd', {}, fmtTime(level.par)),

@@ -184,3 +184,19 @@ tremor). The second is still not calibrated against people: it found the old and
 World 1 equally hard, when a person did not. So the probes find fiddly spots (a ramp in
 I.7 that worked on 10 cm of timing was rebuilt because of them) and compare levels, and
 the playtests set the bar.
+
+**29. The menus are printed blocks, not boxes with shadows.** At the slice review the
+offset block shadows behind buttons and panels read as "generic and AI-like", and they
+are a web idiom, not a print one: a press leaves no shadow. Now each button and panel is
+a block printed on the paper. Its fill and border sit on a layer roughened by an SVG
+displacement filter (low-frequency noise, so the edge wavers like a hand-cut block,
+rather than fraying), and the text above it stays crisp. Key-black blocks carry the same
+horizontal gouges as the ground. They use a second filter that only eats into the
+block's edge, so the grain is not smeared. Hover and focus draw a stroke of the player's
+red ink under the label; pressing pushes the block into the paper by a pixel. The title
+block stands on kentō, the registration marks of a Japanese woodblock, and the
+completion label is pencilled "A/P" and signed "Roly", as a trial print is. The in-game
+HUD keeps plain borders: at small sizes the filter's one-pixel steps looked like
+glitches, and its numbers must stay sharp. The dashed focus ring appears only after
+keyboard use. Everything is generated at boot (`src/game/chrome.js`), so the build
+stays one offline file.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1C1814">
-<title>Roly — a pill bug in the gallery</title>
+<title>Roly: Artist’s Proof</title>
 <meta name="claude:search" content="A browser game in which a rolling pill bug crosses woodcut prints after paintings by Vincent van Gogh. The player draws short-lived red ink lines as bridges and ramps, and dashes over gaps, to reach the flag. Printed in black, red and two colours on cream paper, it plays like a drawing-physics platformer with a gallery of levels.">
 <style>
   :root {
@@ -22,16 +22,38 @@
   [hidden] { display: none !important; }
   kbd { font: 0.85em var(--sans); padding: 0 0.35em; border: 1.5px solid currentColor; border-radius: 3px; }
 
-  /* ---- buttons: printed, with the block's offset shadow ---- */
-  .btn { font: 600 1.05rem var(--serif); letter-spacing: 0.02em; color: var(--key); background: var(--paper);
-    border: 2.5px solid var(--key); border-radius: 2px; padding: 0.5em 1.3em; cursor: pointer;
-    box-shadow: 4px 4px 0 var(--key); transition: transform .08s, box-shadow .08s; }
-  .btn:hover, .btn:focus-visible { background: var(--paper-2); outline: none; transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--key); }
-  .btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--key); }
-  .btn.primary { background: var(--key); color: var(--paper); box-shadow: 4px 4px 0 var(--red); }
-  .btn.primary:hover, .btn.primary:focus-visible { background: #2c2620; box-shadow: 5px 5px 0 var(--red); }
-  .btn.small { font-size: 0.9rem; padding: 0.3em 0.9em; box-shadow: 3px 3px 0 var(--key); }
-  .btn.danger { color: #9b2c17; border-color: #9b2c17; box-shadow: 3px 3px 0 #9b2c17; }
+  /* ---- printed blocks.  Every button, panel and HUD box is a block printed on the paper:
+     the block is its ::before layer, roughened by the #carved filters (src/game/chrome.js),
+     so only the edge wobbles and the text stays crisp.  No shadows: a press makes none
+     (DECISIONS 29). ---- */
+  .btn, .title-block, .panel, .museum-label, .card-intro, .hud-left, .clock, .seeds, .pause-button,
+  .title-help, .turn-hint { isolation: isolate; background: none; border: 0; }
+  .btn, .title-block, .panel, .museum-label, .clock, .seeds, .pause-button, .title-help { position: relative; }
+  .btn::before, .title-block::before, .panel::before, .museum-label::before, .card-intro::before, .hud-left::before,
+  .clock::before, .seeds::before, .pause-button::before, .title-help::before, .turn-hint::before, .dash-button::before {
+    content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none;
+    background: var(--paper); border: 2px solid var(--key); filter: url(#carved); }
+  .title-block::before, .panel::before, .card-intro::before { border-width: 3px; filter: url(#carved-sheet); }
+  .museum-label::before { background: #FBF6EA; border-width: 1.5px; filter: url(#carved-sheet); }
+  /* the HUD stays crisp: small boxes read better uncut, and their numbers change every frame */
+  .hud-left::before, .clock::before, .seeds::before, .pause-button::before { filter: none; }
+
+  /* buttons: hover or focus draws a stroke of the player's red ink under the label */
+  .btn { font: 600 1.05rem var(--serif); letter-spacing: 0.02em; color: var(--key); padding: 0.6em 1.4em 0.65em; cursor: pointer;
+    transition: transform .07s; }
+  .btn::before { border-width: 2.5px; }
+  .btn::after { content: ""; position: absolute; left: 14%; right: 14%; bottom: 0.18em; height: 0.55em; z-index: -1; pointer-events: none;
+    background: var(--stroke-red) center / 100% 100% no-repeat; clip-path: inset(0 100% 0 0); transition: clip-path .22s ease-out; }
+  .btn:hover::after, .btn:focus-visible::after { clip-path: inset(0 0 0 0); }
+  .btn:focus-visible { outline: none; }
+  body.keys .btn:focus-visible { outline: 2px dashed var(--red); outline-offset: 5px; }
+  .btn:active { transform: translateY(1.5px) scale(0.985); }
+  .btn.primary { color: var(--paper); }
+  .btn.primary::before { background: var(--key) var(--grain-key, none) 0 0 / 256px 72px; filter: url(#carved-solid); }
+  .btn.small { font-size: 0.9rem; padding: 0.38em 1em 0.42em; }
+  .btn.small::before { border-width: 2px; }
+  .btn.danger { color: #9b2c17; }
+  .btn.danger::before { border-color: #9b2c17; }
   .btn.key { min-width: 8em; font-family: var(--sans); }
   .menu { display: flex; flex-direction: column; gap: 0.95rem; align-items: stretch; margin-top: 1.4rem; }
   .menu.row { flex-direction: row; flex-wrap: wrap; justify-content: center; }
@@ -40,19 +62,25 @@
   .screen { position: absolute; inset: 0; }
   .title { display: flex; flex-direction: column; justify-content: space-between; padding: 6vh 6vw 4vh; pointer-events: none; }
   .title .menu, .title .btn { pointer-events: auto; }
-  .title-block { align-self: flex-start; background: var(--paper); border: 3px solid var(--key); padding: 1.4rem 2rem 1.8rem;
-    box-shadow: 8px 8px 0 var(--key); max-width: 22rem; pointer-events: auto; }
+  .title-block { align-self: flex-start; padding: 1.4rem 2rem 1.8rem; max-width: 22rem; pointer-events: auto; }
+  /* kentō, the registration marks cut into a Japanese block's foot: an L at one corner,
+     a bar near the other.  The paper is laid against them for every colour. */
+  .title-block::after { content: ""; position: absolute; left: 0; right: -3px; bottom: -15px; height: 11px; pointer-events: none;
+    background: linear-gradient(var(--key), var(--key)) right 0 bottom 0 / 24px 3px no-repeat,
+      linear-gradient(var(--key), var(--key)) right 0 bottom 0 / 3px 11px no-repeat,
+      linear-gradient(var(--key), var(--key)) left 22% bottom 0 / 38px 3px no-repeat; }
   .logo { font: 800 clamp(3rem, 9vw, 5.6rem)/0.9 var(--serif); margin: 0; letter-spacing: -0.02em; }
-  .logo::after { content: ""; display: block; height: 7px; width: 62%; background: var(--red); margin-top: 0.35rem; transform: skew(-12deg); }
-  .subtitle { margin: 0.6rem 0 0; font-style: italic; color: var(--mute); }
+  .logo::after { content: ""; display: block; height: 0.13em; width: 72%; margin-top: 0.1em; background: var(--stroke-red) left center / 100% 100% no-repeat; }
+  /* the second half of the name, set as a printmaker pencils "A/P" under a trial print */
+  .subtitle { margin: 0.45rem 0 0; font: italic 1.4rem var(--serif); color: #57524B; letter-spacing: 0.01em; }
   .title-seeds { margin: 1rem 0 0; font: 0.9rem var(--sans); color: var(--mute); }
-  .title-help { align-self: flex-start; margin: 0; padding: 0.35rem 0.8rem; background: var(--paper); border: 2px solid var(--key);
-    font: 0.85rem var(--sans); }
+  .title-help { align-self: flex-start; margin: 0; padding: 0.4rem 0.85rem; font: 0.85rem var(--sans); }
 
   /* ---- overlays and panels ---- */
-  .overlay { display: grid; place-items: center; background: rgba(28,24,20,0.38); }
-  .panel { background: var(--paper); border: 3px solid var(--key); box-shadow: 8px 8px 0 var(--key); padding: 1.4rem 1.8rem 1.6rem;
-    min-width: min(22rem, 92vw); max-width: min(30rem, 94vw); max-height: 92vh; overflow-y: auto; }
+  /* the overlay scrolls, not the panel, so a panel's printed block always covers all of it */
+  .overlay { display: grid; overflow-y: auto; padding: 3vh 3vw; background: rgba(28,24,20,0.38); }
+  .overlay > * { margin: auto; }
+  .panel { padding: 1.4rem 1.8rem 1.6rem; min-width: min(22rem, 92vw); max-width: min(30rem, 94vw); }
   .panel h2 { font: 800 1.8rem var(--serif); margin: 0; }
   .panel h3 { font: 700 0.78rem var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--mute); margin: 1.2rem 0 0.4rem;
     border-bottom: 1.5px solid var(--key); padding-bottom: 0.2rem; }
@@ -79,13 +107,13 @@
   .wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: 2.2rem 1.8rem; margin-top: 1.6rem; }
   .card { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 0.7rem; }
   .card .frame { position: relative; aspect-ratio: 16 / 9; border: 9px solid var(--key); outline: 2px solid var(--key); outline-offset: 3px;
-    background: var(--paper-2); box-shadow: 6px 7px 0 rgba(28,24,20,0.25); transition: transform .12s; overflow: hidden; }
+    background: var(--paper-2); transition: transform .12s; overflow: hidden; }
   .card .frame canvas { display: block; width: 100%; height: 100%; animation: hang .4s ease-out; }
   @keyframes hang { from { opacity: 0; } }
   .card:hover .frame, .card:focus-visible .frame { transform: translateY(-3px) rotate(-0.4deg); }
   .card:focus-visible .frame { outline-color: var(--red); }
   .card.locked { cursor: default; }
-  .card.locked .frame { border-color: #8C7F6A; outline-color: #8C7F6A; box-shadow: none; }
+  .card.locked .frame { border-color: #8C7F6A; outline-color: #8C7F6A; }
   .veil { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 1rem; font: 0.85rem var(--sans); color: var(--mute);
     background: repeating-linear-gradient(-45deg, transparent 0 9px, rgba(28,24,20,0.06) 9px 11px); }
   .label { background: var(--paper-2); border: 1.5px solid var(--key); padding: 0.45rem 0.7rem 0.5rem; font-size: 0.95rem; }
@@ -103,7 +131,7 @@
   /* ---- HUD ---- */
   .hud { position: absolute; inset: 0; font-family: var(--sans); }
   .hud-left { position: absolute; left: max(14px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 6px;
-    background: var(--paper); border: 2px solid var(--key); padding: 7px 10px; box-shadow: 3px 3px 0 var(--key); }
+    padding: 8px 11px; }
   .meter { display: flex; align-items: center; gap: 8px; }
   .meter-name { font: 800 0.68rem var(--sans); letter-spacing: 0.12em; width: 2.6rem; }
   .ink-bar { width: clamp(90px, 16vw, 180px); height: 12px; border: 2px solid var(--key); background: var(--paper-2); position: relative; }
@@ -114,28 +142,31 @@
     background: conic-gradient(var(--key) var(--p), transparent 0); }
   .dash-pip.ready { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--key); }
   .hud-right { position: absolute; right: max(14px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); display: flex; align-items: stretch; gap: 10px; }
-  .clock, .seeds { background: var(--paper); border: 2px solid var(--key); box-shadow: 3px 3px 0 var(--key); padding: 4px 10px; }
+  .clock, .seeds { padding: 5px 11px; }
   .clock { text-align: right; min-width: 5.2rem; }
   .time { font: 800 1.45rem/1 var(--sans); font-variant-numeric: tabular-nums; }
   .par { font: 0.72rem var(--sans); color: var(--mute); }
   .par.over { color: #9b2c17; text-decoration: line-through; }
   .seeds { display: flex; align-items: center; gap: 5px; }
   .seeds:empty { display: none; }
-  .pause-button { width: 2.6rem; background: var(--paper); border: 2px solid var(--key); box-shadow: 3px 3px 0 var(--key); display: flex;
-    gap: 5px; justify-content: center; align-items: center; cursor: pointer; padding: 0; }
+  .pause-button { width: 2.6rem; display: flex; gap: 5px; justify-content: center; align-items: center; cursor: pointer; padding: 0; }
+  .pause-button:active { transform: scale(0.95); }
+  .pause-button:focus-visible { outline: none; }
+  body.keys .pause-button:focus-visible { outline: 2px dashed var(--red); outline-offset: 4px; }
   .pause-button span { width: 5px; height: 15px; background: var(--key); }
   .hud-label { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); font: italic 0.85rem var(--serif); color: var(--key);
     background: rgba(238,227,204,0.85); padding: 1px 10px; white-space: nowrap; }
   .dash-button { display: none; position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom));
-    width: 92px; height: 92px; border-radius: 50%; border: 3px solid var(--key); background: var(--paper); box-shadow: 4px 4px 0 var(--key);
+    width: 92px; height: 92px; border: 0; background: none; isolation: isolate; color: var(--key);
     font: 800 0.95rem var(--sans); letter-spacing: 0.08em; touch-action: none; }
-  .dash-button:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--key); }
+  .dash-button::before { border-radius: 50%; border-width: 3px; }
+  .dash-button:active { transform: scale(0.95); }
   body.touch .dash-button { display: block; }
   body.touch .hud-label { display: none; }
 
   /* ---- level card ---- */
-  .card-intro { position: absolute; left: 50%; top: 20vh; transform: translateX(-50%); text-align: center; background: var(--paper);
-    border: 3px solid var(--key); box-shadow: 7px 7px 0 var(--key); padding: 0.9rem 2.2rem 1rem; animation: drop-in .35s ease-out; }
+  .card-intro { position: absolute; left: 50%; top: 20vh; transform: translateX(-50%); text-align: center;
+    padding: 0.9rem 2.2rem 1rem; animation: drop-in .35s ease-out; }
   .card-intro.out { opacity: 0; transform: translate(-50%, -12px); transition: opacity .5s, transform .5s; }
   @keyframes drop-in { from { opacity: 0; transform: translate(-50%, -16px); } }
   .card-num { font: 800 0.85rem var(--sans); color: var(--red); letter-spacing: 0.1em; }
@@ -143,8 +174,9 @@
   .card-art { font-style: italic; color: var(--mute); margin-top: 0.2rem; }
 
   /* ---- completion: a museum label ---- */
-  .museum-label { background: #FBF6EA; border: 1.5px solid var(--key); box-shadow: 10px 10px 0 rgba(28,24,20,0.35);
-    padding: 1.6rem 2rem 1.5rem; width: min(27rem, 92vw); max-height: 94vh; overflow-y: auto; animation: drop-in .4s ease-out; }
+  .museum-label { padding: 1.6rem 2rem 1.5rem; width: min(27rem, 92vw); animation: drop-in .4s ease-out; }
+  /* pencilled under the label, as under a trial print: the proof mark and the time */
+  .ml-proof { display: flex; justify-content: space-between; margin: 0.9rem 0 0; font: italic 0.95rem var(--serif); color: #6B665E; }
   .ml-num { font: 800 0.85rem var(--sans); color: var(--red); letter-spacing: 0.1em; }
   .ml-title { font: 800 1.75rem/1.15 var(--serif); margin: 0.1rem 0 0; }
   .ml-artist { margin: 0.25rem 0 0; font-style: italic; }
@@ -179,7 +211,7 @@
   .turn-hint { display: none; }
   @media (orientation: portrait) and (max-width: 600px) {
     body[data-mode="play"] .turn-hint { display: block; position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
-      background: var(--paper); border: 2px solid var(--key); padding: 4px 12px; font: 0.85rem var(--sans); white-space: nowrap;
+      padding: 5px 12px; font: 0.85rem var(--sans); white-space: nowrap;
       animation: drop-in .4s ease-out, fade 1s 5s forwards; }
     @keyframes fade { to { opacity: 0; visibility: hidden; } }
   }
@@ -195,9 +227,119 @@
 <div id="ui"><div class="turn-hint">Turn your phone sideways for a wider view ⟲</div></div>
 <script>
 "use strict";
-globalThis.__LEVELS__ = {"w1-1":{"format":1,"id":"w1-1","name":"The Langlois Bridge at Arles","par":19,"backdrop":"langlois-bridge","start":[1,0.57],"goal":[34.2,-1.45,35,-0.4],"terrain":[{"pts":[[-0.6,-9],[-0.6,4],[0,4],[0,-9]]},{"surface":[[0,0.6],[2,0.57],[5,0.38],[8,0.13],[9.2,0.06]]},{"surface":[[10.1,0],[12,-0.05],[14,-0.2],[16.6,-0.38]]},{"surface":[[17.9,-0.42],[19,-0.5],[22,-0.8],[25,-1.15],[26.2,-1.22]]},{"surface":[[28,-1.3],[30,-1.4],[33,-1.45],[36.5,-1.45]]},{"pts":[[36.5,-9],[36.5,2.5],[37.1,2.5],[37.1,-9]]}],"hazards":[{"box":[9.2,-1.6,10.1,-1.1]},{"box":[16.6,-2.1,17.9,-1.6]},{"box":[26.2,-2.9,28,-2.4]}],"checkpoints":[{"x":11.2,"y":-0.08},{"x":19.4,"y":-0.54},{"x":29,"y":-1.35}],"pickups":[{"x":9.65,"y":0.86},{"x":17.25,"y":0.45},{"x":27.1,"y":-0.3}],"guides":[{"at":7.4,"pts":[[9.05,0.07],[9.25,0.16],[9.45,0.21],[9.65,0.21],[9.85,0.18],[10.05,0.11],[10.25,0]],"show":"always"},{"at":14.6,"pts":[[16.45,-0.37],[16.65,-0.25],[16.85,-0.15],[17.05,-0.09],[17.25,-0.07],[17.45,-0.08],[17.65,-0.14],[17.85,-0.25],[18.05,-0.43]]},{"at":24.2,"pts":[[26.05,-1.21],[26.31,-1.09],[26.57,-1.01],[26.84,-0.96],[27.1,-0.95],[27.36,-0.99],[27.62,-1.05],[27.89,-1.16],[28.15,-1.3]]}]},"w1-2":{"format":1,"id":"w1-2","name":"Wheatfield with Crows","par":17,"backdrop":"wheatfield-crows","start":[1,1.21],"goal":[36.4,-1.45,37.2,-0.4],"terrain":[{"pts":[[-0.6,-9],[-0.6,4.5],[0,4.5],[0,-9]]},{"surface":[[0,1.25],[2,1.21],[5,1.02],[7,0.86]]},{"surface":[[7.9,0.81],[10.4,0.66]]},{"surface":[[11.4,0.6],[13.6,0.48]]},{"surface":[[14.8,0.41],[16,0.34]]},{"surface":[[17,0.28],[17.5,0.26]]},{"surface":[[18.6,0.18],[21,0.01],[23,-0.15]]},{"surface":[[24.4,-0.75],[27,-0.95],[29,-1.1]]},{"surface":[[31,-1.2],[35,-1.4],[38.5,-1.45]]},{"pts":[[38.5,-9],[38.5,2.5],[39.1,2.5],[39.1,-9]]}],"hazards":[{"box":[7,-0.85,7.9,-0.35]},{"box":[10.4,-1,11.4,-0.5]},{"box":[13.6,-1.2,14.8,-0.7]},{"box":[16,-1.3,17,-0.8]},{"box":[17.5,-1.4,18.6,-0.9]},{"box":[23,-2.1,24.4,-1.6]},{"box":[29,-2.75,31,-2.25]}],"checkpoints":[{"x":15.2,"y":0.38},{"x":25.6,"y":-0.84}],"pickups":[{"x":17.25,"y":1.12},{"x":24.2,"y":0.15},{"x":30,"y":-0.15}],"guides":[{"at":5.4,"pts":[[6.85,0.87],[8.05,0.8]]},{"at":8.8,"pts":[[10.25,0.67],[11.55,0.6]]},{"at":12,"pts":[[13.45,0.49],[14.95,0.41]]},{"at":14.4,"pts":[[15.85,0.34],[16.09,0.41],[16.33,0.47],[16.57,0.51],[16.82,0.54],[17.06,0.55],[17.3,0.55],[17.54,0.53],[17.78,0.5],[18.02,0.45],[18.27,0.38],[18.51,0.29],[18.75,0.17]]},{"at":21.3,"pts":[[22.85,-0.14],[23.6,-0.15],[24.2,-0.17]]},{"at":27.1,"pts":[[28.85,-1.1],[29.08,-0.98],[29.31,-0.9],[29.54,-0.84],[29.77,-0.8],[30,-0.8],[30.23,-0.82],[30.46,-0.88],[30.69,-0.96],[30.92,-1.06],[31.15,-1.2]]}]},"w1-3":{"format":1,"id":"w1-3","name":"The Sower","par":11.5,"backdrop":"the-sower","start":[1,1.21],"goal":[39.6,2.37,40.4,4],"terrain":[{"pts":[[-0.6,-9],[-0.6,5],[0,5],[0,-9]]},{"surface":[[0,1.25],[2,1.21],[3.5,0.95],[5,0.45],[6.2,0.12],[7.2,0.05],[8.2,0.15],[9.5,0.6],[11,1.4],[12.5,2.3],[14,2.95],[15.2,3.2],[16.5,3.25],[18,3.15],[19.5,3]]},{"surface":[[20.8,3.3],[22,3.3],[24,3],[26,2.55],[27.5,2.35]]},{"surface":[[28.9,3.15],[30.5,3.1],[33,2.75],[36,2.45],[41.5,2.37]]},{"pts":[[41.5,-9],[41.5,6],[42.1,6],[42.1,-9]]}],"hazards":[{"box":[19.5,1,20.8,1.5]},{"box":[27.5,0.4,28.9,0.9]}],"checkpoints":[{"x":16.2,"y":3.25},{"x":22.2,"y":3.29},{"x":30.2,"y":3.11}],"pickups":[{"x":20.2,"y":3.95},{"x":29.6,"y":4.2},{"x":34.4,"y":4.1}],"guides":[{"at":7,"dash":true,"show":"always"},{"at":18,"pts":[[19.35,3],[19.75,3.2],[20.15,3.34],[20.55,3.4],[20.95,3.32]]},{"at":25.9,"pts":[[27.35,2.35],[27.75,2.62],[28.15,2.88],[28.55,3.08],[29.05,3.17]],"dash":true},{"at":31.4,"pts":[[32.4,2.88],[32.8,2.98],[33.2,3.16],[33.5,3.38]],"dash":true}]},"w1-4":{"format":1,"id":"w1-4","name":"Bridge in the Rain","par":21,"backdrop":"bridge-in-rain","start":[1,1.01],"goal":[48.6,-2.15,49.4,-0.6],"terrain":[{"pts":[[-0.6,-9],[-0.6,4.5],[0,4.5],[0,-9]]},{"surface":[[0,1.05],[2,1.01],[5,0.76],[7,0.6]]},{"surface":[[10,0.45],[12,0.35],[13.5,0.25]]},{"surface":[[18,0],[20,-0.1],[22,-0.25]]},{"surface":[[29,-0.7],[31,-0.8],[33,-0.95]]},{"surface":[[38.4,-1.25],[39.4,-1.3],[40,-1.32]]},{"surface":[[45,-1.9],[48,-2.1],[51,-2.15]]},{"pts":[[51,-9],[51,2],[51.6,2],[51.6,-9]]}],"hazards":[{"box":[7,-0.9,10,-0.4]},{"box":[13.5,-1.4,18,-0.9]},{"box":[22,-2,29,-1.5]},{"box":[33,-3.5,38.4,-3]},{"box":[40,-3.5,45,-3]}],"checkpoints":[{"x":11,"y":0.4},{"x":19,"y":-0.05},{"x":30,"y":-0.75},{"x":39.2,"y":-1.29}],"pickups":[{"x":8.5,"y":1.45},{"x":28.2,"y":0.35},{"x":42.4,"y":0.12}],"guides":[{"at":5,"pts":[[6.85,0.61],[7.6,0.8],[8.5,0.88],[9.4,0.72],[10.15,0.45]],"show":"always"},{"at":12,"pts":[[13.35,0.26],[18.15,0]]},{"at":20.4,"pts":[[21.85,-0.24],[28.4,-0.24],[29.15,-0.7]]},{"at":31.6,"pts":[[32.85,-0.94],[38.55,-1.25]]},{"at":39,"pts":[[39.3,-1.29],[39.75,-1.12],[40.15,-0.95],[45.15,-1.9]],"dash":true}]},"w1-5":{"format":1,"id":"w1-5","name":"Café Terrace at Night","par":14,"backdrop":"cafe-terrace","start":[1,2.01],"goal":[35,0.42,35.8,2],"terrain":[{"pts":[[-0.6,-9],[-0.6,5.5],[0,5.5],[0,-9]]},{"surface":[[0,2.05],[2,2.01],[5,1.72],[7,1.52]]},{"surface":[[9,1.22],[11,1.15]]},{"surface":[[13.5,1.4],[15,1.36]]},{"surface":[[17.5,0.72],[19.5,0.66]]},{"surface":[[22,1.5],[23.5,1.46]]},{"surface":[[26.5,0.92],[28,0.86]]},{"surface":[[31.5,0.6],[34,0.46],[37,0.42]]},{"pts":[[37,-9],[37,4],[37.6,4],[37.6,-9]]}],"hazards":[{"box":[7,-0.9,9,-0.4]},{"box":[11,-0.9,13.5,-0.4]},{"box":[15,-0.9,17.5,-0.4]},{"box":[19.5,-0.9,22,-0.4]},{"box":[23.5,-0.9,26.5,-0.4]},{"box":[28,-0.9,31.5,-0.4]}],"checkpoints":[{"x":13.9,"y":1.39},{"x":22.4,"y":1.49},{"x":31.9,"y":0.58}],"pickups":[{"x":12.2,"y":2.1},{"x":24.1,"y":3.5},{"x":29.7,"y":1.6}],"guides":[{"at":5.5,"pts":[[6.85,1.52],[9.15,1.21]]},{"at":9.6,"pts":[[10.85,1.15],[11.6,1.38],[12.2,1.48],[12.9,1.46],[13.65,1.4]]},{"at":14,"pts":[[14.85,1.36],[17.65,0.71]]},{"at":18.6,"pts":[[19.35,0.66],[22.15,1.5]],"dash":true},{"at":22.6,"pts":[[23.35,1.46],[26.65,0.91]]},{"at":27,"pts":[[27.85,0.86],[28.7,1.06],[29.7,1.12],[30.7,0.92],[31.65,0.6]]}]},"w1-6":{"format":1,"id":"w1-6","name":"Starry Night over the Rhône","par":13.5,"backdrop":"rhone-starry","start":[1,5.77],"goal":[43.5,0.82,44.3,2.4],"terrain":[{"pts":[[-0.6,-9],[-0.6,9],[0,9],[0,-9]]},{"surface":[[0,5.85],[2,5.72],[5,5.24],[9,4.55]]},{"surface":[[10.4,4.33],[14,3.72],[17,3.24]]},{"surface":[[19,2.9],[22,2.41],[24.5,2]]},{"surface":[[27,1.74],[30,1.25],[32,0.97]]},{"surface":[[35.5,0.8],[37,0.69]]},{"surface":[[39.5,0.97],[42,0.85],[46,0.82]]},{"pts":[[46,-9],[46,4],[46.6,4],[46.6,-9]]}],"hazards":[{"box":[9,2.76,10.4,3.26]},{"box":[17,1.39,19,1.89]},{"box":[24.5,0.14,27,0.64]},{"box":[32,-0.82,35.5,-0.32]},{"box":[37,-1.02,39.5,-0.52]}],"checkpoints":[{"x":11.2,"y":4.2},{"x":20,"y":2.74},{"x":28,"y":1.57},{"x":40.2,"y":0.92}],"pickups":[{"x":18,"y":4.29},{"x":33.75,"y":1.83},{"x":38.6,"y":1.78}],"guides":[{"at":6.8,"pts":[[8.85,4.56],[10.55,4.33]]},{"at":14.4,"pts":[[16.85,3.25],[17.14,3.45],[17.43,3.58],[17.71,3.63],[18,3.62],[18.29,3.54],[18.57,3.39],[18.86,3.17],[19.15,2.89]]},{"at":21.8,"pts":[[24.35,2.01],[27.15,1.73]]},{"at":29.2,"pts":[[31.85,0.98],[32.23,1.08],[32.61,1.16],[32.99,1.22],[33.37,1.24],[33.75,1.23],[34.13,1.2],[34.51,1.15],[34.89,1.06],[35.27,0.94],[35.65,0.8]]},{"at":35,"pts":[[36.85,0.69],[37.2,0.85],[37.55,0.97],[37.9,1.05],[38.25,1.11],[38.6,1.12],[38.95,1.11],[39.3,1.06],[39.65,0.97]]}]},"w1-7":{"format":1,"id":"w1-7","name":"The Starry Night","par":22,"backdrop":"starry-night","start":[1,3.51],"goal":[58.6,-1.27,59.4,0.4],"terrain":[{"pts":[[-0.6,-9],[-0.6,7.5],[0,7.5],[0,-9]]},{"surface":[[0,3.55],[2,3.51],[4,3.3],[6,3]]},{"surface":[[6.9,2.92],[8.8,2.75]]},{"surface":[[9.9,2.66],[11.8,2.5]]},{"surface":[[13.1,2.4],[16,2.15],[18,2]]},{"surface":[[25,1.5],[26.5,1.42]]},{"surface":[[28.5,1.7],[29.7,1.67]]},{"surface":[[31.9,1.05],[33.2,1]]},{"surface":[[35.4,1.6],[36.6,1.57]]},{"surface":[[38.6,1.3],[41,1],[44,0.55],[47,0.1]]},{"surface":[[48.6,-0.05],[51,-0.35],[53,-0.6]]},{"surface":[[55,-1.1],[58,-1.25],[61,-1.3]]},{"pts":[[28,3.3],[37.5,3],[37.5,2.75],[28,3.05]]},{"pts":[[61,-9],[61,3],[61.6,3],[61.6,-9]]}],"hazards":[{"box":[6,1.4,6.9,1.9]},{"box":[8.8,1.2,9.9,1.7]},{"box":[11.8,1,13.1,1.5]},{"box":[18,-0.3,25,0.2]},{"box":[26.5,-0.5,28.5,0]},{"box":[29.7,-0.5,31.9,0]},{"box":[33.2,-0.5,35.4,0]},{"box":[36.6,-0.5,38.6,0]},{"box":[47,-1.6,48.6,-1.1]},{"box":[53,-2.6,55,-2.1]}],"checkpoints":[{"x":14,"y":2.33},{"x":25.6,"y":1.47},{"x":39.2,"y":1.23},{"x":49.3,"y":-0.14}],"pickups":[{"x":21.5,"y":2.85},{"x":31.5,"y":3.55},{"x":35.8,"y":3.45}],"guides":[{"at":4.6,"pts":[[5.85,3.01],[7.05,2.91]],"show":"always"},{"at":7.6,"pts":[[8.65,2.76],[10.05,2.65]]},{"at":10.5,"pts":[[11.65,2.51],[13.25,2.39]]},{"at":15.4,"pts":[[17.85,2],[18.46,2.11],[19.07,2.2],[19.68,2.27],[20.28,2.31],[20.89,2.33],[21.5,2.33],[22.11,2.31],[22.72,2.26],[23.32,2.19],[23.93,2.1],[24.54,1.98],[25.15,1.5]]},{"at":25.4,"pts":[[26.35,1.42],[26.9,1.9],[27.4,2.55],[27.85,3.1],[28.15,3.3]],"dash":true},{"at":44.6,"pts":[[46.85,0.11],[48.75,-0.05]]},{"at":51,"pts":[[52.85,-0.59],[53.6,-0.62],[54.3,-0.8],[55.15,-1.1]]}]}};
+globalThis.__LEVELS__ = {"w1-1":{"format":1,"id":"w1-1","name":"The Langlois Bridge at Arles","par":16.5,"backdrop":"langlois-bridge","start":[1,0.57],"goal":[34.2,-1.45,35,-0.4],"terrain":[{"pts":[[-0.6,-9],[-0.6,4],[0,4],[0,-9]]},{"surface":[[0,0.6],[2,0.57],[5,0.38],[8,0.13],[9,0.07]]},{"surface":[[10.3,-0.01],[12,-0.05],[14,-0.2],[16.4,-0.37]]},{"surface":[[18.3,-0.45],[19,-0.5],[22,-0.8],[25,-1.15],[25.9,-1.2]]},{"surface":[[28.4,-1.32],[30,-1.4],[33,-1.45],[36.5,-1.45]]},{"pts":[[36.5,-9],[36.5,2.5],[37.1,2.5],[37.1,-9]]}],"hazards":[{"box":[9,-1.6,10.3,-1.1]},{"box":[16.4,-2.1,18.3,-1.6]},{"box":[25.9,-2.9,28.4,-2.4]}],"checkpoints":[{"x":11.2,"y":-0.08},{"x":19.4,"y":-0.54},{"x":29,"y":-1.35}],"pickups":[{"x":9.65,"y":0.86},{"x":17.35,"y":0.45},{"x":27.15,"y":-0.3}],"guides":[{"at":7.2,"pts":[[8.85,0.07],[9.07,0.16],[9.36,0.21],[9.65,0.21],[9.94,0.18],[10.23,0.11],[10.45,0]],"show":"always"},{"at":14.4,"pts":[[16.25,-0.37],[16.47,-0.25],[16.77,-0.15],[17.06,-0.09],[17.35,-0.07],[17.64,-0.08],[17.93,-0.14],[18.23,-0.25],[18.45,-0.43]]},{"at":23.9,"pts":[[25.75,-1.21],[26.05,-1.09],[26.41,-1.01],[26.79,-0.96],[27.15,-0.95],[27.51,-0.99],[27.87,-1.05],[28.25,-1.16],[28.55,-1.3]]}]},"w1-2":{"format":1,"id":"w1-2","name":"Wheatfield with Crows","par":15.5,"params":{"inkMax":8},"backdrop":"wheatfield-crows","start":[1,1.21],"goal":[36.4,-1.45,37.2,-0.4],"terrain":[{"pts":[[-0.6,-9],[-0.6,4.5],[0,4.5],[0,-9]]},{"surface":[[0,1.25],[2,1.21],[5,1.02],[7,0.86]]},{"surface":[[8.3,0.79],[10.3,0.67]]},{"surface":[[11.8,0.58],[13.4,0.49]]},{"surface":[[15,0.4],[16,0.34]]},{"surface":[[17,0.28],[17.5,0.26]]},{"surface":[[18.9,0.16],[21,0.01],[22.8,-0.13]]},{"surface":[[24.6,-0.77],[27,-0.95],[28.8,-1.09]]},{"surface":[[31.6,-1.23],[35,-1.4],[38.5,-1.45]]},{"pts":[[38.5,-9],[38.5,2.5],[39.1,2.5],[39.1,-9]]}],"hazards":[{"box":[7,-0.85,8.3,-0.35]},{"box":[10.3,-1,11.8,-0.5]},{"box":[13.4,-1.2,15,-0.7]},{"box":[16,-1.3,17,-0.8]},{"box":[17.5,-1.4,18.9,-0.9]},{"box":[22.8,-2.1,24.6,-1.6]},{"box":[28.8,-2.75,31.6,-2.25]}],"checkpoints":[{"x":15.2,"y":0.38},{"x":25.6,"y":-0.84}],"pickups":[{"x":17.25,"y":1.12},{"x":24.34,"y":0.15},{"x":30.2,"y":-0.15}],"guides":[{"at":5.4,"pts":[[6.85,0.87],[8.45,0.8]]},{"at":8.7,"pts":[[10.15,0.67],[11.95,0.6]]},{"at":11.8,"pts":[[13.25,0.49],[15.15,0.41]]},{"at":14.4,"pts":[[15.85,0.34],[16.09,0.41],[16.33,0.47],[16.57,0.51],[16.82,0.54],[17.06,0.55],[17.3,0.55],[17.55,0.53],[17.86,0.5],[18.16,0.45],[18.48,0.38],[18.79,0.29],[19.05,0.17]]},{"at":21.1,"pts":[[22.65,-0.14],[23.57,-0.15],[24.34,-0.17]]},{"at":26.9,"pts":[[28.65,-1.1],[28.91,-0.98],[29.23,-0.9],[29.56,-0.84],[29.88,-0.8],[30.2,-0.8],[30.52,-0.82],[30.84,-0.88],[31.17,-0.96],[31.49,-1.06],[31.75,-1.2]]}]},"w1-3":{"format":1,"id":"w1-3","name":"The Sower","par":11,"params":{"inkMax":8},"backdrop":"the-sower","start":[1,1.21],"goal":[39.6,2.37,40.4,4],"terrain":[{"pts":[[-0.6,-9],[-0.6,5],[0,5],[0,-9]]},{"surface":[[0,1.25],[2,1.21],[3.5,0.95],[5,0.45],[6.2,0.12],[7.2,0.05],[8.2,0.15],[9.5,0.6],[11,1.4],[12.5,2.3],[14,2.95],[15.2,3.2],[16.5,3.25],[18,3.15],[19.3,3.02]]},{"surface":[[21,3.3],[22,3.3],[24,3],[26,2.55],[27.3,2.38]]},{"surface":[[29.1,3.14],[30.5,3.1],[33,2.75],[36,2.45],[41.5,2.37]]},{"pts":[[41.5,-9],[41.5,6],[42.1,6],[42.1,-9]]}],"hazards":[{"box":[19.3,1,21,1.5]},{"box":[27.3,0.4,29.1,0.9]}],"checkpoints":[{"x":16.2,"y":3.25},{"x":22.2,"y":3.29},{"x":30.2,"y":3.11}],"pickups":[{"x":20.22,"y":3.95},{"x":30.5,"y":4.15},{"x":34.4,"y":4.1}],"guides":[{"at":7,"dash":true,"show":"always"},{"at":17.8,"pts":[[19.15,3],[19.63,3.2],[20.15,3.34],[20.67,3.4],[21.15,3.32]]},{"at":25.7,"pts":[[27.15,2.35],[27.62,2.62],[28.14,2.88],[28.65,3.08],[29.25,3.17]],"dash":true},{"at":31.4,"pts":[[32.4,2.88],[32.8,2.98],[33.2,3.16],[33.5,3.38]],"dash":true}]},"w1-4":{"format":1,"id":"w1-4","name":"Bridge in the Rain","par":18.5,"backdrop":"bridge-in-rain","start":[1,1.01],"goal":[48.6,-2.15,49.4,-0.6],"terrain":[{"pts":[[-0.6,-9],[-0.6,4.5],[0,4.5],[0,-9]]},{"surface":[[0,1.05],[2,1.01],[5,0.76],[7,0.6]]},{"surface":[[10,0.45],[12,0.35],[13.5,0.25]]},{"surface":[[18,0],[20,-0.1],[22,-0.25]]},{"surface":[[29,-0.7],[31,-0.8],[33,-0.95]]},{"surface":[[38.4,-1.25],[39.4,-1.3],[40,-1.32]]},{"surface":[[45,-1.9],[48,-2.1],[51,-2.15]]},{"pts":[[51,-9],[51,2],[51.6,2],[51.6,-9]]}],"hazards":[{"box":[7,-0.9,10,-0.4]},{"box":[13.5,-1.4,18,-0.9]},{"box":[22,-2,29,-1.5]},{"box":[33,-3.5,38.4,-3]},{"box":[40,-3.5,45,-3]}],"checkpoints":[{"x":11,"y":0.4},{"x":30,"y":-0.75},{"x":39.2,"y":-1.29}],"pickups":[{"x":8.5,"y":1.45},{"x":28.2,"y":0.35},{"x":42.4,"y":0.12}],"guides":[{"at":5,"pts":[[6.85,0.61],[7.6,0.8],[8.5,0.88],[9.4,0.72],[10.15,0.45]]},{"at":12,"pts":[[13.35,0.26],[18.15,0]]},{"at":20.4,"pts":[[21.85,-0.24],[28.4,-0.24],[29.15,-0.7]]},{"at":31.6,"pts":[[32.85,-0.94],[38.55,-1.25]]},{"at":39,"pts":[[39.3,-1.29],[39.75,-1.12],[40.15,-0.95],[45.15,-1.9]],"dash":true}]},"w1-5":{"format":1,"id":"w1-5","name":"Café Terrace at Night","par":12.5,"backdrop":"cafe-terrace","start":[1,2.01],"goal":[35,0.42,35.8,2],"terrain":[{"pts":[[-0.6,-9],[-0.6,5.5],[0,5.5],[0,-9]]},{"surface":[[0,2.05],[2,2.01],[5,1.72],[7,1.52]]},{"surface":[[9,1.22],[11,1.15]]},{"surface":[[13.5,1.4],[15,1.36]]},{"surface":[[17.5,0.72],[19.5,0.66]]},{"surface":[[22,1.5],[23.5,1.46]]},{"surface":[[26.5,0.92],[28,0.86]]},{"surface":[[31.5,0.6],[34,0.46],[37,0.42]]},{"pts":[[37,-9],[37,4],[37.6,4],[37.6,-9]]}],"hazards":[{"box":[7,-0.9,9,-0.4]},{"box":[11,-0.9,13.5,-0.4]},{"box":[15,-0.9,17.5,-0.4]},{"box":[19.5,-0.9,22,-0.4]},{"box":[23.5,-0.9,26.5,-0.4]},{"box":[28,-0.9,31.5,-0.4]}],"checkpoints":[{"x":13.9,"y":1.39},{"x":31.9,"y":0.58}],"pickups":[{"x":12.2,"y":2.1},{"x":24.1,"y":3.5},{"x":29.7,"y":1.6}],"guides":[{"at":5.5,"pts":[[6.85,1.52],[9.15,1.21]]},{"at":9.6,"pts":[[10.85,1.15],[11.6,1.38],[12.2,1.48],[12.9,1.46],[13.65,1.4]]},{"at":14,"pts":[[14.85,1.36],[17.65,0.71]]},{"at":18.6,"pts":[[19.35,0.66],[22.15,1.5]],"dash":true},{"at":22.6,"pts":[[23.35,1.46],[26.65,0.91]]},{"at":27,"pts":[[27.85,0.86],[28.7,1.06],[29.7,1.12],[30.7,0.92],[31.65,0.6]]}]},"w1-6":{"format":1,"id":"w1-6","name":"Starry Night over the Rhône","par":12,"params":{"inkMax":8},"backdrop":"rhone-starry","start":[1,5.77],"goal":[43.5,0.82,44.3,2.4],"terrain":[{"pts":[[-0.6,-9],[-0.6,9],[0,9],[0,-9]]},{"surface":[[0,5.85],[2,5.72],[5,5.24],[8.8,4.58]]},{"surface":[[10.6,4.3],[14,3.72],[16.8,3.27]]},{"surface":[[19.4,2.83],[22,2.41],[24.3,2.03]]},{"surface":[[27.4,1.67],[30,1.25],[31.8,1]]},{"surface":[[35.8,0.78],[37,0.69]]},{"surface":[[39.8,0.96],[42,0.85],[46,0.82]]},{"pts":[[46,-9],[46,4],[46.6,4],[46.6,-9]]}],"hazards":[{"box":[8.8,2.76,10.6,3.26]},{"box":[16.8,1.39,19.4,1.89]},{"box":[24.3,0.14,27.4,0.64]},{"box":[31.8,-0.82,35.8,-0.32]},{"box":[37,-1.02,39.8,-0.52]}],"checkpoints":[{"x":11.2,"y":4.2},{"x":28,"y":1.57},{"x":40.2,"y":0.92}],"pickups":[{"x":18.1,"y":4.29},{"x":33.8,"y":1.83},{"x":38.79,"y":1.78}],"guides":[{"at":6.6,"pts":[[8.65,4.56],[10.75,4.33]]},{"at":14.2,"pts":[[16.65,3.25],[16.98,3.45],[17.36,3.58],[17.72,3.63],[18.1,3.62],[18.48,3.54],[18.84,3.39],[19.22,3.17],[19.55,2.89]]},{"at":21.6,"pts":[[24.15,2.01],[27.55,1.73]]},{"at":29,"pts":[[31.65,0.98],[32.06,1.08],[32.5,1.16],[32.93,1.22],[33.37,1.24],[33.8,1.23],[34.23,1.2],[34.67,1.15],[35.1,1.06],[35.54,0.94],[35.95,0.8]]},{"at":35,"pts":[[36.85,0.69],[37.22,0.85],[37.62,0.97],[38.01,1.05],[38.4,1.11],[38.79,1.12],[39.18,1.11],[39.58,1.06],[39.95,0.97]]}]},"w1-7":{"format":1,"id":"w1-7","name":"The Starry Night","par":16,"backdrop":"starry-night","start":[1,3.51],"goal":[58.6,-1.27,59.4,0.4],"terrain":[{"pts":[[-0.6,-9],[-0.6,7.5],[0,7.5],[0,-9]]},{"surface":[[0,3.55],[2,3.51],[4,3.3],[5.9,3.02]]},{"surface":[[7.2,2.89],[8.6,2.77]]},{"surface":[[10.2,2.63],[11.6,2.52]]},{"surface":[[13.5,2.37],[16,2.15],[18,2]]},{"surface":[[25,1.5],[26.5,1.42]]},{"surface":[[28.5,1.7],[29.7,1.67]]},{"surface":[[31.9,1.05],[33.2,1]]},{"surface":[[35.4,1.6],[36.6,1.57]]},{"surface":[[38.6,1.3],[41,1],[44,0.55],[47,0.1]]},{"surface":[[48.6,-0.05],[51,-0.35],[53,-0.6]]},{"surface":[[55,-1.1],[58,-1.25],[61,-1.3]]},{"pts":[[28,2.9],[37.5,2.6],[37.5,2.35],[28,2.65]]},{"pts":[[61,-9],[61,3],[61.6,3],[61.6,-9]]}],"hazards":[{"box":[5.9,1.4,7.2,1.9]},{"box":[8.6,1.2,10.2,1.7]},{"box":[11.6,1,13.5,1.5]},{"box":[18,-0.3,25,0.2]},{"box":[26.5,-0.5,28.5,0]},{"box":[29.7,-0.5,31.9,0]},{"box":[33.2,-0.5,35.4,0]},{"box":[36.6,-0.5,38.6,0]},{"box":[47,-1.6,48.6,-1.1]},{"box":[53,-2.6,55,-2.1]}],"checkpoints":[{"x":14,"y":2.33},{"x":25.6,"y":1.47},{"x":39.2,"y":1.23}],"pickups":[{"x":21.5,"y":2.85},{"x":31.5,"y":3.15},{"x":35.8,"y":3.05}],"guides":[{"at":4.5,"pts":[[5.75,3.01],[7.35,2.91]]},{"at":7.4,"pts":[[8.45,2.76],[10.35,2.65]]},{"at":10.3,"pts":[[11.45,2.51],[13.65,2.39]]},{"at":15.4,"pts":[[17.85,2],[18.46,2.11],[19.07,2.2],[19.68,2.27],[20.28,2.31],[20.89,2.33],[21.5,2.33],[22.11,2.31],[22.72,2.26],[23.32,2.19],[23.93,2.1],[24.54,1.98],[25.15,1.5]]},{"at":25.5,"pts":[[26.1,1.43],[26.34,1.53],[26.59,1.69],[26.83,1.9],[27.08,2.12],[27.32,2.35],[27.57,2.56],[27.81,2.74],[28.06,2.85],[28.3,2.89]],"dash":true},{"at":44.6,"pts":[[46.85,0.11],[48.75,-0.05]]},{"at":51,"pts":[[52.85,-0.59],[53.6,-0.62],[54.3,-0.8],[55.15,-1.1]]}]}};
 globalThis.__INDEX__ = {"worlds":[{"id":"w1","room":"Room I","artist":"Vincent van Gogh","theme":"Bridges","levels":["w1-1","w1-2","w1-3","w1-4","w1-5","w1-6","w1-7"]}],"bonus":[]};
 const __mod = {};
+// ---- src/game/chrome.js
+__mod["src/game/chrome.js"] = (() => {
+// The menus' printed look, made once at boot so the single-file build stays offline:
+//
+//  - an SVG filter, #carved, that roughens the edge of anything it is applied to, as a
+//    block cut by hand prints a slightly uneven edge (index.html applies it to the
+//    ::before layer that carries each button's and panel's block, never to text);
+//  - a tile of wood grain for the key-black blocks: the same horizontal gouges that the
+//    terrain is cut with (render/terrain.js), so a primary button is a small piece of
+//    the same wood;
+//  - a tapered red stroke, the player's ink, drawn under a button's label on hover.
+//
+// They are handed to the CSS as custom properties on :root.  No shadows: a press makes
+// none, and the offset block shadow is a web idiom, not a print one (DECISIONS 29).
+
+const KEY = '#1C1814';
+const PAPER = '#EEE3CC';
+const RED = '#E0442A';
+
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+}
+
+// Key-black tile with paper-coloured gouges that wrap left to right.
+function grainTile(doc, w = 256, h = 72) {
+  const c = doc.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+  if (!g) return null;
+  g.fillStyle = KEY;
+  g.fillRect(0, 0, w, h);
+  const r = rng(29);
+  g.fillStyle = PAPER;
+  for (let i = 0; i < 34; i++) {
+    const len = 14 + r() * 70;
+    const x = r() * w;
+    const y = 2 + r() * (h - 4);
+    const t = 0.5 + r() * 1.6; // half thickness at the middle, px
+    const bow = (r() - 0.5) * 2.4;
+    g.globalAlpha = 0.25 + r() * 0.55;
+    for (const dx of [0, -w]) {
+      g.beginPath();
+      g.moveTo(x + dx, y);
+      g.quadraticCurveTo(x + dx + len / 2, y - t + bow, x + dx + len, y + bow * 0.5);
+      g.quadraticCurveTo(x + dx + len / 2, y + t + bow, x + dx, y);
+      g.fill();
+    }
+  }
+  // a few chips, as the speckle on the ground
+  for (let i = 0; i < 60; i++) {
+    g.globalAlpha = 0.2 + r() * 0.4;
+    g.fillRect(r() * w, r() * h, 1, 1);
+  }
+  g.globalAlpha = 1;
+  return c.toDataURL('image/png');
+}
+
+// A brush stroke that swells and thins, as a line of ink does under the pen.
+function strokeSvg(color) {
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 24" preserveAspectRatio="none">` +
+    `<path fill="${color}" d="M2 15 C30 9 70 7 120 8 C150 8.5 178 9 198 6 C182 13 150 15 118 15.5 C80 16 40 17 2 15 Z"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+function installChrome(doc = document) {
+  if (doc.getElementById('chrome-defs')) return;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = doc.createElementNS(ns, 'svg');
+  svg.id = 'chrome-defs';
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('width', '0');
+  svg.setAttribute('height', '0');
+  svg.style.position = 'absolute';
+  // Two strengths: blocks (buttons, HUD) and sheets (panels, labels), whose longer edges
+  // carry a longer wave.
+  svg.innerHTML =
+    `<filter id="carved" x="-8%" y="-15%" width="116%" height="130%" color-interpolation-filters="sRGB">` +
+    `<feTurbulence type="fractalNoise" baseFrequency="0.035 0.06" numOctaves="1" seed="7" result="n"/>` +
+    `<feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>` +
+    // for blocks with a texture inside (the grained key blocks): only the edge's alpha is
+    // displaced and the block is cut by it, so the grain stays sharp and the edge is eaten
+    `<filter id="carved-solid" x="-2%" y="-4%" width="104%" height="108%" color-interpolation-filters="sRGB">` +
+    `<feTurbulence type="fractalNoise" baseFrequency="0.035 0.06" numOctaves="1" seed="5" result="n"/>` +
+    `<feDisplacementMap in="SourceAlpha" in2="n" scale="4.4" xChannelSelector="R" yChannelSelector="G" result="m"/>` +
+    `<feComposite in="SourceGraphic" in2="m" operator="in"/></filter>` +
+    `<filter id="carved-sheet" x="-4%" y="-4%" width="108%" height="108%" color-interpolation-filters="sRGB">` +
+    `<feTurbulence type="fractalNoise" baseFrequency="0.018 0.026" numOctaves="1" seed="11" result="n"/>` +
+    `<feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"/></filter>`;
+  doc.body.prepend(svg);
+  // The dashed focus ring shows only for keyboard users (the menus focus their first
+  // button so the keyboard works at once; a ring on every screen would be noise).
+  const win = doc.defaultView;
+  win.addEventListener('keydown', (e) => {
+    if (['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', ' '].includes(e.key)) doc.body.classList.add('keys');
+  }, true);
+  win.addEventListener('pointerdown', () => doc.body.classList.remove('keys'), true);
+  const root = doc.documentElement.style;
+  const grain = grainTile(doc);
+  if (grain) root.setProperty('--grain-key', `url("${grain}")`);
+  root.setProperty('--stroke-red', strokeSvg(RED));
+  root.setProperty('--stroke-paper', strokeSvg(PAPER));
+}
+
+
+return { installChrome };
+})();
+
 // ---- engine/params.js
 __mod["engine/params.js"] = (() => {
 // Physics and generator constants, mirrored from inkroll's env/params.py (EnvParams
@@ -5382,7 +5524,7 @@ const { Run } = __mod["src/run.js"];
 
 const LEAD = 0.1; // s of look-ahead on the trigger, as the oracle's prediction
 
-function pilot(level, { maxFrames = 60 * 300, onFrame = null } = {}) {
+function pilot(level, { maxFrames = 60 * 300, onFrame = null, until = null } = {}) {
   const run = new Run(level);
   const guides = level.guides.map((g, i) => ({ ...g, i })).sort((a, b) => a.at - b.at);
   const fired = new Set();
@@ -5428,6 +5570,7 @@ function pilot(level, { maxFrames = 60 * 300, onFrame = null } = {}) {
     }
     if (onFrame) onFrame(run);
     run.events.length = 0;
+    if (until && until(run)) break;
   }
   return run;
 }
@@ -5967,6 +6110,7 @@ __mod["src/game/app.js"] = (() => {
 // with its HUD and pause menu, the completion label, settings.  One fixed-step loop runs
 // whichever session is on screen.
 
+const { installChrome } = __mod["src/game/chrome.js"];
 const { P } = __mod["engine/params.js"];
 const { compileLevel } = __mod["src/level.js"];
 const { loadLevelFile } = __mod["src/levels.js"];
@@ -5982,8 +6126,11 @@ const { Sound } = __mod["src/game/audio.js"];
 const { Campaign } = __mod["src/game/campaign.js"];
 const { h, fmtTime, seal, thumbnail, keyName } = __mod["src/game/ui.js"];
 
-const TITLE = 'Roly'; // working title, see DECISIONS
-const SUBTITLE = 'A pill bug in the gallery';
+// The name is "Roly: Artist's Proof" (DECISIONS 26): the logo sets "Roly" large and
+// "Artist's Proof" under it, as a printmaker pencils A/P under a trial print.
+const TITLE = 'Roly';
+const SUBTITLE = 'Artist\u2019s Proof';
+const NAME = `${TITLE}: ${SUBTITLE}`;
 const READY_S = 1.4; // the level's title card, before the hero sets off
 const LABEL_DELAY_S = 1.1; // from touching the goal to the label
 
@@ -6052,7 +6199,7 @@ class Session {
     const falls = run.fallsAt.get(w.cp) || 0;
     const guides = [];
     this.level.guides.forEach((g, i) => {
-      if (g.show === 'always' || (g.show === 'falls' && (hints || falls >= 2))) guides.push(i);
+      if (g.show === 'always' || (g.show === 'falls' && (hints || falls >= 3))) guides.push(i);
     });
     app.scene.draw(run, alpha, app.cam, { dt, pen: this.pen, guides });
     if (run.finished && this.finishedAt === null) this.finishedAt = 0;
@@ -6091,6 +6238,7 @@ class App {
     });
     this.input.enabled = false;
     this.applySettings();
+    installChrome(document);
     this.buildShell();
     const unlock = () => this.sound.unlock();
     window.addEventListener('pointerdown', unlock, true);
@@ -6427,6 +6575,8 @@ class App {
         art ? h('p', { class: 'ml-artist' }, `${art.artist}, ${art.year}`) : null,
         art && art.note ? h('p', { class: 'ml-note' }, art.note) : null,
         h('p', { class: 'ml-medium' }, 'Woodcut after the painting, two blocks and key, with one red line by you.'),
+        // pencilled as under a trial print: the proof mark at the left, the signature at the right
+        h('p', { class: 'ml-proof', 'aria-label': 'Artist’s proof, signed Roly' }, h('span', {}, 'A/P'), h('span', {}, TITLE)),
         h('dl', { class: 'ml-stats' },
           h('dt', {}, 'Time'), h('dd', {}, fmtTime(run.time), news.bestTime && !news.first ? h('span', { class: 'new' }, ' new best') : null),
           h('dt', {}, 'Par'), h('dd', {}, fmtTime(level.par)),
@@ -6486,7 +6636,7 @@ class App {
         range('music', 'Music'),
         h('h3', {}, 'Play'),
         check('relaxed', 'Relaxed speed', 'Everything runs at 75 %. Times still count in game seconds.'),
-        check('hints', 'Always show hint lines', 'Otherwise a hint appears after two falls in a row.'),
+        check('hints', 'Always show hint lines', 'Otherwise a hint appears after three falls in a row.'),
         check('reduceMotion', 'Fewer effects', 'No wood chips or bursts.'),
         h('h3', {}, 'Keys'),
         keyRow('dash', 'Dash'),
@@ -6507,8 +6657,9 @@ class App {
   showAbout() {
     const el = h('div', { class: 'screen overlay' },
       h('div', { class: 'panel about' },
-        h('h2', {}, TITLE),
+        h('h2', {}, NAME),
         h('p', {}, 'A pill bug rolls through a gallery of woodcuts. You cannot steer it: you can only lay short-lived lines of red ink in its way, and give it a push.'),
+        h('p', {}, 'An artist’s proof is the trial print a printmaker pulls before the edition. Here every print waits for one last block, the red one, and you carve it.'),
         h('p', {}, 'Every picture, sound and level is made in code for this game. The backdrops are woodcut re-compositions after paintings in the public domain; Room I is after Vincent van Gogh (1853–1890).'),
         h('p', {}, 'The rolling physics is a port of the inkroll research environment, kept identical to it and checked by its tests.'),
         h('nav', { class: 'menu' }, this.btn('Back', () => this.showTitle(), 'primary back'))));
@@ -6517,7 +6668,7 @@ class App {
   }
 }
 
-return { TITLE, SUBTITLE, App };
+return { TITLE, SUBTITLE, NAME, App };
 })();
 
 // ---- src/main.js
