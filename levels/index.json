@@ -47,6 +47,22 @@
         "w3-6",
         "w3-7"
       ]
+    },
+    {
+      "id": "w4",
+      "room": "Room IV",
+      "artist": "Pieter Bruegel the Elder",
+      "years": "c. 1525–1569",
+      "theme": "Shields",
+      "levels": [
+        "w4-1",
+        "w4-2",
+        "w4-3",
+        "w4-4",
+        "w4-5",
+        "w4-6",
+        "w4-7"
+      ]
     }
   ],
   "bonus": []

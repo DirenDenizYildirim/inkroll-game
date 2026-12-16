@@ -288,3 +288,41 @@ dash to come back. Thorns on a riser make a short ramp a fall rather than a stal
 they come in at III.2, after an opening level without them. III.6's high road is the
 first alternate route. Its seeds and its par belong to the bold road, and a fall from it
 lands on the safe road. Details in docs/WORLD3.md.
+
+**40. Burrs are the engine's fallers, hung low over ink.** The falling hazard of the brief
+is the faller that the physics core already has: a body of radius 0.3 m that drops when
+the hero passes a trigger x and collides with ground and ink under the same contact model
+as the hero. The game draws it as a burr on a thread, with a dotted line down to where it
+will land, and nothing about its physics changed. One behaviour shaped the levels. A
+burr that lands on ink after a drop of more than about 2.5 m, within a centimetre of a
+joint between two pieces of a stroke, can be kicked sideways at 1.5 m/s. Ink is laid in
+short pieces (FEEL), so joints are everywhere. Rather than touch the contact model,
+Room IV hangs every burr meant for an umbrella at most about 2.4 m above it. The sky
+burrs of IV.6 hang higher, and the answer there is the dash.
+
+**41. A respawn clears the burrs dropped before the checkpoint.** Respawning used to hang
+only the burrs ahead of the checkpoint again and leave the rest where they were. On a
+long slope a dropped burr kept rolling, and in IV.2 one came to rest on the checkpoint and
+killed every respawn. Now a respawn hangs again every burr whose trigger lies past the
+checkpoint's line and removes the ones already dropped before it. This is in
+`engine/world.js`, the game layer; `engine/physics.js` and its pinned hash are untouched.
+The rule has a corollary, which level validation enforces: a burr dropped before a
+checkpoint's line must also hang before the checkpoint. One hanging past it would
+threaten the first pass and then be missing after a respawn. Both rules have tests.
+
+**42. Burrs are timed from the pilot's run.** A burr that drops at a fixed mark lands
+wherever it lands, and the hero meets it early or late depending on the speed the level
+gives. The authoring scripts instead run the pilot without burrs and set each trigger so
+that the burr reaches hero height a chosen time before the hero gets there: 0.4 s for an
+umbrella, longer for a burr that must be in the bottom of a hollow first, and on time for
+a burr meant to be outrun, measured on a run without the dashes. The level file still
+stores a plain trigger x, so the format did not change; the timing is design, not rule.
+
+**43. Room IV: what comes from above.** Umbrellas, then a short tank, then waiting for a
+burr to fall through before bridging, caps in chimneys, bridges over burrs rolling in
+hollows, and outrunning with the dash. Two layout rules came out of the drafts. A burr on
+a hollow's far slope rolls up to the crest, where the bridge lands, so herds hang over
+the bottoms. The dash's speed lasts many seconds on a slope, so IV.6 has wells that stop
+the hero against a rock face and drop it into a passage between the stretches that need
+a dash. IV.6 and IV.7 have high roads, and the recorded lines and par take them. Details
+in docs/WORLD4.md.
