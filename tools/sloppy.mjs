@@ -58,16 +58,20 @@ export function sloppy(level, seed, { maxFrames = 60 * 120, onDeath = null } = {
   const r = rng(seed);
   const run = new Run(level);
   const guides = level.guides.map((g, i) => ({ ...g, i })).sort((a, b) => a.at - b.at);
-  const fired = new Set();
+  const fired = new Map(); // guide index -> frame it fired
+  const reached = [0]; // checkpoint index -> frame it was reached
   const queue = []; // [frame, input]
   let dashAt = -1;
   let stalled = 0;
+  let here = null;
   while (!run.finished && run.frame < maxFrames) {
     const b = run.world.ball;
     if (run.status === 'play') {
       for (const g of guides) {
-        if (fired.has(g.i) || g.at > b.x + b.vx * 0.1) continue;
-        fired.add(g.i);
+        const xPred = b.x + b.vx * 0.1;
+        if (fired.has(g.i) || (g.back ? g.at < xPred : g.at > xPred)) continue;
+        if (g.below != null && b.y > g.below) continue;
+        fired.set(g.i, run.frame);
         let f = run.frame + Math.round(r() * LATE * 60);
         if (g.pts) {
           const pts = smudge(g.pts, r);
@@ -102,12 +106,29 @@ export function sloppy(level, seed, { maxFrames = 60 * 120, onDeath = null } = {
       run.input(['dash']);
       stalled = 0;
     }
+    // stuck for two seconds (a line too short or too low, now faded, left the hero against
+    // a step it cannot climb): go back to the checkpoint, as the game offers (counts as a fall)
+    if (run.frame % 120 === 0) {
+      if (here && run.status === 'play' && Math.hypot(b.x - here.x, b.y - here.y) < 0.5) {
+        run.stuck = (run.stuck || 0) + 1;
+        run.input(['back']);
+      }
+      here = { x: b.x, y: b.y };
+    }
     run.step();
     for (const ev of run.events) {
-      if (ev.type === 'death' && onDeath) onDeath(run.world.ball.x);
+      if (ev.type === 'checkpoint') reached[ev.i] = run.frame;
+      if (ev.type === 'death' && onDeath) onDeath(run.world.ball.x, run);
       if (ev.type === 'respawn') {
-        const at = level.checkpoints[ev.cp].at;
-        for (const g of guides) if (g.at >= at) fired.delete(g.i);
+        // as the pilot does, the strokes used since this checkpoint come back; and a person
+        // redraws whatever still lies ahead of the hero (not on a switchback, where "ahead"
+        // is not to the right)
+        const cp = level.checkpoints[ev.cp];
+        const since = reached[ev.cp] ?? 0;
+        for (const g of guides) {
+          const ahead = g.pts ? Math.max(...g.pts.map((p) => p[0])) > cp.x : g.at >= cp.x - 0.3;
+          if (fired.get(g.i) >= since || (cp.below == null && (g.at >= cp.at || ahead))) fired.delete(g.i);
+        }
         queue.length = 0;
         dashAt = -1;
         run.input(['u']);
@@ -125,6 +146,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     let won = 0;
     let falls = 0;
     let seeds = 0;
+    let stuck = 0;
     const where = new Map();
     for (let t = 0; t < TRIES; t++) {
       const run = sloppy(level, 1000 + t * 7919, { onDeath: (x) => where.set(Math.round(x), (where.get(Math.round(x)) || 0) + 1) });
@@ -132,10 +154,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       if (run.finished && run.falls === 0) clean++;
       falls += run.falls;
       seeds += run.pickupCount;
+      stuck += run.stuck || 0;
     }
     console.log(
       `${id.padEnd(6)} clean ${String(Math.round((100 * clean) / TRIES)).padStart(3)}%  won ${String(Math.round((100 * won) / TRIES)).padStart(3)}%  ` +
-        `falls/try ${(falls / TRIES).toFixed(1).padStart(4)}  seeds/try ${(seeds / TRIES).toFixed(1)}/${level.pickups.length}` +
+        `falls/try ${(falls / TRIES).toFixed(1).padStart(4)}  of which stuck ${(stuck / TRIES).toFixed(1)}  seeds/try ${(seeds / TRIES).toFixed(1)}/${level.pickups.length}` +
         (where.size ? `  falls at ${[...where].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([x, n]) => `x=${x} (${n})`).join(', ')}` : ''),
     );
   }
