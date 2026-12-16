@@ -1,0 +1,1471 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>inkroll</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f4f4f4; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  #boot-error { position: fixed; inset: 1rem; color: #a00; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<script>
+"use strict";
+globalThis.__LEVELS__ = {"blank":{"format":1,"id":"blank","name":"Blank","par":10,"start":[1,0],"goal":[7.25,0,8,1],"terrain":[{"pts":[[-0.6,-3],[-0.6,3],[0,3],[0,0],[8.5,0],[8.5,3],[9.1,3],[9.1,-3]]}]}};
+const __mod = {};
+// ---- engine/params.js
+__mod["engine/params.js"] = (() => {
+// Physics and generator constants, mirrored from inkroll's env/params.py (EnvParams
+// defaults) and env/primitives.py.  The benchmark's values are kept exactly; everything the
+// game adds for human players lives in FEEL below, so the two never mix.
+
+const P = Object.freeze({
+  // §3.0 time
+  PHYSICS_HZ: 60,
+  SUBSTEPS: 4,
+  ACTION_REPEAT: 6, // frames per agent decision (agent-rules mode only)
+  MAX_STEPS: 400, // decisions per agent episode (40 s)
+
+  // §3.1 ball
+  BALL_RADIUS: 0.25,
+  G: -9.8,
+  RESTITUTION: 0.1,
+  FRICTION_RATE: 0.1,
+  MAX_SPEED: 15.0,
+  START_VX: 1.0,
+  SPAWN_X: 1.0,
+  KILL_Y: -5.0,
+  REST_VEL_EPS: 0.1,
+  CONTACT_EPS: 1e-3,
+  K_CONTACT_ITERS: 3,
+
+  // §3.2 ink and strokes
+  STROKE_POINTS: 8,
+  MAX_STROKES: 8,
+  LINE_LIFETIME: 3.0,
+  INK_MAX: 10.0,
+  INK_REFILL_RATE: 2.5,
+
+  // §3.3 dash
+  DASH_DV: 6.0,
+  DASH_COOLDOWN: 1.0,
+  DASH_ACTIVE: 0.25,
+
+  // §3.4 level elements
+  FALLER_RADIUS: 0.3,
+
+  // §4.2 action window
+  STROKE_WINDOW: 4.0,
+
+  // §5 generator
+  START_PLATFORM_LEN: 3.0,
+  END_PLATFORM_LEN: 3.0,
+  gap_min: 0.75,
+  gap_max: 1.5,
+  gap_dh_min: 0.25,
+  gap_dh_max: 0.5,
+  brake_len_min: 1.5,
+  brake_len_max: 2.5,
+  brake_dist_min: 1.0,
+  brake_dist_max: 1.5,
+  gate_h_min: 0.6,
+  gate_h_max: 1.0,
+  gate_approach_min: 1.5,
+  gate_approach_max: 2.5,
+  overhead_h_min: 1.0,
+  overhead_h_max: 1.15,
+  overhead_lead_min: 1.3,
+  overhead_lead_max: 1.5,
+});
+
+// Derived, as EnvParams.create() computes them.
+const DT = 1 / (P.PHYSICS_HZ * P.SUBSTEPS); // substep
+const FRAME_DT = 1 / P.PHYSICS_HZ;
+const LIFETIME_FRAMES = Math.ceil(P.LINE_LIFETIME * P.PHYSICS_HZ - 1e-9);
+
+// primitives.py constants
+const PRIM = Object.freeze({
+  GAP_APPROACH: [1.5, 2.5],
+  GAP_FAR: [1.5, 2.5],
+  GAP_PIT_DEPTH: 1.0,
+  GAP_PIT_HEIGHT: 0.5,
+  GAP_BRIDGE_OVERHANG: 0.15,
+  GAP_TRIGGER_LEAD: 0.5,
+  GAP_DASH_MARGIN: 0.5,
+
+  BRAKE_APPROACH: [0.5, 1.0],
+  BRAKE_SLOPE_DEG: 30.0,
+  BRAKE_LEDGE: [1.5, 1.8],
+  BRAKE_LEDGE_GRADE_DEG: 2.5,
+  BRAKE_DROP: 1.25,
+  BRAKE_CLEARANCE: 0.7,
+  BRAKE_HAZARD_W: 0.5,
+  BRAKE_HAZARD_TOP: 2.0,
+  BRAKE_TAIL: 0.75,
+  BRAKE_WALL_OFFSET: 0.6,
+  BRAKE_WALL_LEAN_DEG: 5.0,
+  BRAKE_WALL_TOP: 1.2,
+  BRAKE_TRIGGER_LEAD: 0.8,
+  BRAKE_EXIT_DASH_BELOW_V: 2.5,
+
+  GATE_UPPER: [1.5, 2.5],
+  GATE_RAMP_DEG: 40.0,
+  GATE_RAMP_OVERHANG: 0.15,
+  GATE_RAMP_LIFT: 0.05,
+  GATE_TRIGGER_LEAD: 0.5,
+  GATE_DASH_MARGIN: 0.5,
+
+  OVERHEAD_APPROACH: [1.0, 1.5],
+  OVERHEAD_TAIL: 2.0,
+  OVERHEAD_SHIELD_H: 0.65,
+  OVERHEAD_SHIELD_X0: -0.6,
+  OVERHEAD_SHIELD_X1: 0.3,
+  OVERHEAD_RULE_LEAD: 0.05,
+  OVERHEAD_DASH_BELOW_V: 2.0,
+
+  WALL_HEIGHT: 3.0,
+  GOAL_WIDTH: 0.75,
+  GOAL_HEIGHT: 1.0,
+});
+
+// Human-play additions.  None of these exist in the benchmark; agent-rules mode ignores
+// them all.
+const FEEL = Object.freeze({
+  // Strokes are laid down while the pointer moves, one short segment at a time, instead of
+  // as one 8-point polyline on release.  Each segment ages on its own, so a long stroke
+  // melts away from the end it was started at.
+  SEG_MIN: 0.09, // m: pointer must move this far before a segment is laid
+  SEG_MAX: 0.3, // m: longer pointer jumps are split so each piece fades on its own
+  // Lazy-brush stabiliser: the pen tip trails the pointer on a string this long, which
+  // removes hand and touch jitter.  With 1-2 cm of jitter, a ball at 7 m/s on raw strokes
+  // hopped up to 5 cm and spent half its frames airborne (so it could not dash); on 4 cm
+  // of string it stays within ~1.5 cm.
+  PEN_STRING: 0.04,
+  // The benchmark refuses a whole stroke that comes within BALL_RADIUS of the ball.  Here
+  // only the pieces that would touch the ball are skipped, with this much clearance.
+  OVERLAP_MARGIN: 0.03,
+  RESUME_INK: 0.25, // m of ink needed to start laying again after running dry
+  // Dash forgiveness: a press is remembered for DASH_BUFFER seconds, and the ball counts as
+  // grounded for COYOTE seconds after it last touched something.
+  DASH_BUFFER: 0.18,
+  COYOTE: 0.1,
+  // Tap the ball to dash, as in Kirby: Canvas Curse.  Only the ball's own body counts
+  // (plus a little): strokes often start just in front of it, and a pointer-down there
+  // must draw.  Radius in metres, with a floor in CSS pixels for small screens.
+  TAP_RADIUS: 0.33,
+  TAP_RADIUS_PX: 22,
+  // (world.js) In human mode the dash always points toward the goal (+x) rather than
+  // along the current motion.
+  RESPAWN_DELAY: 0.85, // s from death to respawn at the last checkpoint
+  RESPAWN_HOLD: 0.6, // s the ball waits after respawning (drawing already works)
+  // Terrain faces the benchmark does not need (the far side of a pit, the drop at the end
+  // of a BRAKE ledge) are added as colliders so the ball never rolls into scenery.  They
+  // start this far below the corner they hang from so no corner gets a doubled contact.
+  FACE_TRIM: 0.03,
+});
+
+return { P, DT, FRAME_DT, LIFETIME_FRAMES, PRIM, FEEL };
+})();
+
+// ---- src/level.js
+__mod["src/level.js"] = (() => {
+// Level files: JSON in, engine level out.
+//
+// A level file is plain data written by hand or by the editor (levels/*.json, format in
+// docs/LEVELS.md).  compileLevel() validates it and turns it into the object the engine's
+// World expects: static collider segments, hazards, fallers, goal box, kill height and
+// checkpoints.  Nothing here touches the contact model.
+
+const { P } = __mod["engine/params.js"];
+
+const FORMAT = 1;
+
+const R = P.BALL_RADIUS;
+const KILL_MARGIN = 5; // m below the lowest terrain point, as the benchmark's KILL_Y
+
+function fail(id, msg) {
+  throw new Error(`level ${id || '?'}: ${msg}`);
+}
+
+function isPt(p) {
+  return Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+}
+
+function isBox(b) {
+  return Array.isArray(b) && b.length === 4 && b.every(Number.isFinite) && b[2] > b[0] && b[3] > b[1];
+}
+
+// Check a parsed level file.  Returns a list of problems (empty when it is fine), so the
+// editor can show them all at once instead of stopping at the first.
+function validateLevel(L) {
+  const out = [];
+  const need = (cond, msg) => {
+    if (!cond) out.push(msg);
+  };
+  need(L && typeof L === 'object', 'not an object');
+  if (!L || typeof L !== 'object') return out;
+  need(L.format === FORMAT, `format must be ${FORMAT}`);
+  need(typeof L.id === 'string' && /^[a-z0-9-]+$/.test(L.id), 'id: lower-case letters, digits and dashes');
+  need(typeof L.name === 'string' && L.name.length > 0, 'name is required');
+  need(isPt(L.start), 'start must be [x, y]');
+  need(isBox(L.goal), 'goal must be [x0, y0, x1, y1] with x1 > x0 and y1 > y0');
+  need(Number.isFinite(L.par) && L.par > 0, 'par must be a positive number of seconds');
+  need(Array.isArray(L.terrain) && L.terrain.length > 0, 'terrain must be a non-empty list');
+  for (const [i, t] of (L.terrain || []).entries()) {
+    need(Array.isArray(t.pts) && t.pts.length >= 3 && t.pts.every(isPt), `terrain[${i}]: pts needs 3+ points`);
+  }
+  for (const [i, c] of (L.checkpoints || []).entries()) {
+    need(isPt([c.x, c.y]), `checkpoints[${i}] needs x and y`);
+  }
+  for (const [i, h] of (L.hazards || []).entries()) {
+    need(isBox(h.box), `hazards[${i}].box must be [x0, y0, x1, y1]`);
+  }
+  for (const [i, f] of (L.fallers || []).entries()) {
+    need(Number.isFinite(f.trigger) && isPt([f.x, f.y]), `fallers[${i}] needs trigger, x, y`);
+  }
+  for (const [i, g] of (L.pickups || []).entries()) {
+    need(isPt([g.x, g.y]), `pickups[${i}] needs x and y`);
+  }
+  if (L.killY !== undefined) need(Number.isFinite(L.killY), 'killY must be a number');
+  return out;
+}
+
+// Edges of a closed polygon as segments [ax, ay, bx, by].
+function polygonEdges(pts) {
+  const segs = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % pts.length];
+    if (a[0] !== b[0] || a[1] !== b[1]) segs.push([a[0], a[1], b[0], b[1]]);
+  }
+  return segs;
+}
+
+function compileLevel(L) {
+  const problems = validateLevel(L);
+  if (problems.length) fail(L && L.id, problems.join('; '));
+
+  const segments = [];
+  let yMin = Infinity;
+  for (const t of L.terrain) {
+    segments.push(...polygonEdges(t.pts));
+    for (const p of t.pts) yMin = Math.min(yMin, p[1]);
+  }
+  // Only terrain the ball can reach counts for the kill height: polygons usually extend
+  // far below the surface to fill the screen, so use the start and goal as a floor too.
+  const surfaceMin = Math.min(L.start[1], L.goal[1], ...(L.checkpoints || []).map((c) => c.y));
+  const killY = L.killY ?? surfaceMin - KILL_MARGIN;
+
+  const checkpoints = [{ x: L.start[0], y: L.start[1], at: -Infinity }].concat(
+    (L.checkpoints || [])
+      .map((c) => ({ x: c.x, y: c.y, at: c.at ?? c.x }))
+      .sort((a, b) => a.at - b.at),
+  );
+
+  return {
+    id: L.id,
+    name: L.name,
+    source: L,
+    segments,
+    faces: [],
+    hazards: (L.hazards || []).map((h) => ({
+      lo: [h.box[0], h.box[1]],
+      hi: [h.box[2], h.box[3]],
+      kind: h.kind || 'spikes',
+    })),
+    fallers: (L.fallers || []).map((f) => ({ trigger_x: f.trigger, spawn: [f.x, f.y], prim: -1 })),
+    pickups: (L.pickups || []).map((g) => ({ x: g.x, y: g.y })),
+    goal: [...L.goal],
+    killY,
+    checkpoints,
+    par: L.par,
+    bounds: levelBounds(L, yMin),
+  };
+}
+
+function levelBounds(L, yMin) {
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const t of L.terrain) {
+    for (const [x, y] of t.pts) {
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y1 = Math.max(y1, y);
+    }
+  }
+  return { x0, x1, y0: yMin, y1: Math.max(y1, L.goal[3]) + 2 * R };
+}
+
+return { FORMAT, validateLevel, compileLevel };
+})();
+
+// ---- src/levels.js
+__mod["src/levels.js"] = (() => {
+// Where level files come from.  The single-file build embeds every levels/*.json into
+// globalThis.__LEVELS__ (tools/build.mjs); from source they are fetched next to the page.
+
+async function loadLevelFile(id) {
+  const embedded = globalThis.__LEVELS__;
+  if (embedded && embedded[id]) return JSON.parse(JSON.stringify(embedded[id]));
+  const res = await fetch(`levels/${id}.json`, { cache: 'no-cache' });
+  if (!res.ok) throw new Error(`level ${id}: HTTP ${res.status}`);
+  return res.json();
+}
+
+return { loadLevelFile };
+})();
+
+// ---- engine/physics.js
+__mod["engine/physics.js"] = (() => {
+// Contact model, a line-by-line port of inkroll's env/physics.py (brief §3.6, normative).
+//
+// One substep for one circular body: integrate (semi-implicit Euler, speed clamp before the
+// position update), K Jacobi push-out iterations over every penetrating collider, one
+// velocity response along the approach-speed-weighted normal, contact predicate, speed
+// clamp.  There is no crossing rule: the per-substep displacement bound
+// MAX_SPEED / (PHYSICS_HZ * SUBSTEPS) <= radius / 2 is the whole anti-tunnelling guarantee.
+//
+// The JAX version works on fixed-shape masked arrays; here the collider set is a packed
+// list of live segments, rebuilt once per physics frame.  Level boxes (breakable blocks)
+// are not ported: no inkroll primitive generates one.
+
+const { P, DT } = __mod["engine/params.js"];
+
+const EPS = 1e-9;
+
+// Packed segment colliders.  prev/next are polyline neighbours (index of the segment whose
+// end is my start / whose start is my end) or -1; only drawn strokes have neighbours.
+class Colliders {
+  constructor(capacity = 256) {
+    this.n = 0;
+    this._alloc(capacity);
+  }
+
+  _alloc(cap) {
+    const old = this.cap ? this : null;
+    this.cap = cap;
+    const f = (a) => {
+      const x = new Float64Array(cap);
+      if (a) x.set(a.subarray(0, this.n));
+      return x;
+    };
+    const i = (a) => {
+      const x = new Int32Array(cap);
+      if (a) x.set(a.subarray(0, this.n));
+      return x;
+    };
+    this.ax = f(old && old.ax);
+    this.ay = f(old && old.ay);
+    this.bx = f(old && old.bx);
+    this.by = f(old && old.by);
+    this.prev = i(old && old.prev);
+    this.next = i(old && old.next);
+    // scratch, per query
+    this.t = new Float64Array(cap);
+    this.d = new Float64Array(cap);
+    this.nx = new Float64Array(cap);
+    this.ny = new Float64Array(cap);
+    this.pen0 = new Float64Array(cap);
+    this.n0x = new Float64Array(cap);
+    this.n0y = new Float64Array(cap);
+  }
+
+  clear() {
+    this.n = 0;
+  }
+
+  truncate(n) {
+    this.n = n;
+  }
+
+  add(ax, ay, bx, by, prev = -1, next = -1) {
+    if (this.n === this.cap) this._alloc(this.cap * 2);
+    const k = this.n++;
+    this.ax[k] = ax;
+    this.ay[k] = ay;
+    this.bx[k] = bx;
+    this.by[k] = by;
+    this.prev[k] = prev;
+    this.next[k] = next;
+    return k;
+  }
+}
+
+// Distance from (px, py) to every collider (round caps) and the outward unit normal, into
+// col.d / col.nx / col.ny.  Joint-cap contacts that duplicate the neighbouring segment of
+// the same polyline get d = +inf (physics.py `joint_duplicates`, DECISIONS 100 and 109):
+// drop segment i's start cap (t_i <= 0) when its predecessor's closest point is interior
+// (0 < t_prev < 1), and its end cap (t_i >= 1) when the successor's is anywhere but the
+// successor's own end (t_next < 1).
+function allDistances(px, py, col) {
+  const { n, ax, ay, bx, by, prev, next, t, d, nx, ny } = col;
+  for (let i = 0; i < n; i++) {
+    const abx = bx[i] - ax[i];
+    const aby = by[i] - ay[i];
+    const denom = Math.max(abx * abx + aby * aby, EPS);
+    t[i] = ((px - ax[i]) * abx + (py - ay[i]) * aby) / denom;
+  }
+  for (let i = 0; i < n; i++) {
+    const ti = t[i];
+    const pi = prev[i];
+    const ni = next[i];
+    if (
+      (pi >= 0 && ti <= 0 && t[pi] > 0 && t[pi] < 1) ||
+      (ni >= 0 && ti >= 1 && t[ni] < 1)
+    ) {
+      d[i] = Infinity;
+      nx[i] = 0;
+      ny[i] = 0;
+      continue;
+    }
+    const tc = ti < 0 ? 0 : ti > 1 ? 1 : ti;
+    const cx = ax[i] + tc * (bx[i] - ax[i]);
+    const cy = ay[i] + tc * (by[i] - ay[i]);
+    const dx = px - cx;
+    const dy = py - cy;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const inv = 1 / Math.max(dist, EPS);
+    d[i] = dist;
+    nx[i] = dx * inv;
+    ny[i] = dy * inv;
+  }
+}
+
+// Sensor test: does the circle (px, py, r) overlap the box [lox, hix] x [loy, hiy]?
+function circleOverlapsBox(px, py, r, lox, loy, hix, hiy) {
+  const cx = px < lox ? lox : px > hix ? hix : px;
+  const cy = py < loy ? loy : py > hiy ? hiy : py;
+  const dx = px - cx;
+  const dy = py - cy;
+  return dx * dx + dy * dy < r * r;
+}
+
+function clampSpeed(b) {
+  const s = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+  const k = Math.min(1, P.MAX_SPEED / Math.max(s, EPS));
+  b.vx *= k;
+  b.vy *= k;
+}
+
+// One substep for body `b` = {x, y, vx, vy} of radius r, in place.  Returns the contact
+// report used by the game for effects: {inContact, impact, nx, ny} where `impact` is the
+// normal approach speed of a (non-resting) collision this substep, else 0.
+const report = { inContact: false, impact: 0, nx: 0, ny: 0 };
+
+function bodySubstep(b, r, col) {
+  // step 1: integrate
+  b.vy += P.G * DT;
+  clampSpeed(b);
+  b.x += b.vx * DT;
+  b.y += b.vy * DT;
+  return resolveAndRespond(b, r, col);
+}
+
+function resolveAndRespond(b, r, col) {
+  const n = col.n;
+  const { d, nx, ny, pen0, n0x, n0y } = col;
+  // step 3: K Jacobi push-out iterations over all penetrating colliders at once
+  allDistances(b.x, b.y, col);
+  for (let i = 0; i < n; i++) {
+    const pen = r - d[i];
+    pen0[i] = pen > 0 ? pen : 0;
+    n0x[i] = nx[i];
+    n0y[i] = ny[i];
+  }
+  let px = b.x;
+  let py = b.y;
+  let dpx = 0;
+  let dpy = 0;
+  for (let k = 0; k < P.K_CONTACT_ITERS; k++) {
+    if (k > 0) allDistances(px, py, col);
+    let sx = 0;
+    let sy = 0;
+    for (let i = 0; i < n; i++) {
+      const pen = r - d[i];
+      if (pen > 0) {
+        sx += pen * nx[i];
+        sy += pen * ny[i];
+      }
+    }
+    px += sx;
+    py += sy;
+    dpx += sx;
+    dpy += sy;
+  }
+
+  // step 4: one velocity response along the approach-speed-weighted entry normal,
+  // falling back to the correction direction when nothing is approaching
+  const mag = Math.sqrt(dpx * dpx + dpy * dpy);
+  const corrected = mag > 1e-6;
+  let impact = 0;
+  let nbx = 0;
+  let nby = 0;
+  if (corrected) {
+    let wx = 0;
+    let wy = 0;
+    for (let i = 0; i < n; i++) {
+      if (pen0[i] > 0) {
+        const approach = Math.max(0, -(b.vx * n0x[i] + b.vy * n0y[i]));
+        wx += approach * n0x[i];
+        wy += approach * n0y[i];
+      }
+    }
+    const wmag = Math.sqrt(wx * wx + wy * wy);
+    if (wmag > 1e-6) {
+      nbx = wx / Math.max(wmag, EPS);
+      nby = wy / Math.max(wmag, EPS);
+    } else {
+      nbx = dpx / Math.max(mag, EPS);
+      nby = dpy / Math.max(mag, EPS);
+    }
+    const vn = b.vx * nbx + b.vy * nby;
+    const vtx = b.vx - vn * nbx;
+    const vty = b.vy - vn * nby;
+    let vnNew = vn;
+    if (vn < 0) {
+      const resting = -vn < P.REST_VEL_EPS;
+      vnNew = resting ? 0 : -P.RESTITUTION * vn;
+      if (!resting) impact = -vn;
+    }
+    const damp = Math.exp(-P.FRICTION_RATE * DT);
+    b.vx = vnNew * nbx + vtx * damp;
+    b.vy = vnNew * nby + vty * damp;
+  }
+  b.x = px;
+  b.y = py;
+
+  // step 5: contact predicate after the last correction
+  allDistances(px, py, col);
+  let inContact = false;
+  for (let i = 0; i < n; i++) {
+    if (d[i] <= r + P.CONTACT_EPS) {
+      inContact = true;
+      break;
+    }
+  }
+  // step 6
+  clampSpeed(b);
+  report.inContact = inContact;
+  report.impact = impact;
+  report.nx = nbx;
+  report.ny = nby;
+  return report;
+}
+
+return { Colliders, allDistances, circleOverlapsBox, bodySubstep, resolveAndRespond };
+})();
+
+// ---- engine/world.js
+__mod["engine/world.js"] = (() => {
+// The simulation: inkroll's frame loop (env.py, brief §3.7) around the ported contact model.
+//
+// Two rule sets share it:
+//   human  (default) – ink is laid while the pointer moves and is solid at once, each short
+//          segment ageing on its own; a dash can be pressed any frame, is buffered briefly
+//          and forgives a few airborne frames; death respawns at the last checkpoint.
+//   agent  – the benchmark's rules: one action per decision (every ACTION_REPEAT frames),
+//          strokes are 8-point polylines relative to the ball, refused whole for ink or for
+//          touching the ball, kept in an 8-slot ring buffer; 400 decisions, no checkpoints.
+// The physics frame itself (substeps, sensors, fallers, timers) is identical in both.
+
+const { P, FEEL, FRAME_DT, LIFETIME_FRAMES } = __mod["engine/params.js"];
+const { Colliders, bodySubstep, circleOverlapsBox } = __mod["engine/physics.js"];
+
+const FALLER_PENDING = 0;
+const FALLER_ACTIVE = 1;
+const FALLER_DONE = 2;
+
+const R = P.BALL_RADIUS;
+
+function segDist2(px, py, ax, ay, bx, by) {
+  const abx = bx - ax;
+  const aby = by - ay;
+  const den = Math.max(abx * abx + aby * aby, 1e-9);
+  let t = ((px - ax) * abx + (py - ay) * aby) / den;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const dx = px - (ax + t * abx);
+  const dy = py - (ay + t * aby);
+  return dx * dx + dy * dy;
+}
+
+class World {
+  constructor(level, { agent = false } = {}) {
+    this.level = level;
+    this.agent = agent;
+    this.static = [...level.segments, ...(agent ? [] : level.faces)];
+    this.col = new Colliders(256);
+    this.cp = 0;
+    this.deaths = 0;
+    this.strokeCounter = 0;
+    this.reset(0);
+  }
+
+  // Start (or restart from checkpoint `cp`).  Everything the ball could have changed ahead
+  // of the checkpoint goes back to its initial state.
+  reset(cp = 0) {
+    const lv = this.level;
+    const c = lv.checkpoints[cp];
+    this.cp = cp;
+    this.ball = { x: c.x, y: c.y + R, vx: P.START_VX, vy: 0 };
+    this.prevBall = { x: this.ball.x, y: this.ball.y };
+    this.inContact = true;
+    this.sinceContact = 0;
+    this.ink = P.INK_MAX;
+    this.dashCooldown = 0;
+    this.dashActive = 0;
+    this.dashBuffer = 0;
+    this.frame = 0;
+    this.t = 0; // agent decisions
+    this.segs = [];
+    this.slots = new Array(P.MAX_STROKES).fill(null);
+    this.writePtr = 0;
+    this.pen = { down: false, tip: null, last: null, lastSeg: null, dry: false, stroke: 0, s: 0 };
+    this.penQueue = [];
+    this.actionQueue = [];
+    if (!this.fallers || cp === 0) {
+      this.fallers = lv.fallers.map((f) => ({
+        trigger_x: f.trigger_x, sx: f.spawn[0], sy: f.spawn[1], prim: f.prim,
+        x: f.spawn[0], y: f.spawn[1], vx: 0, vy: 0, px: f.spawn[0], py: f.spawn[1],
+        state: FALLER_PENDING, contact: false,
+      }));
+    } else {
+      for (const f of this.fallers) {
+        if (f.trigger_x > c.at) {
+          Object.assign(f, { x: f.sx, y: f.sy, vx: 0, vy: 0, px: f.sx, py: f.sy, state: FALLER_PENDING });
+        }
+      }
+    }
+    this.status = 'play';
+    this.cause = null;
+    this.maxX = this.ball.x;
+    this.events = [];
+    this.inkUsed = 0;
+    this.lastImpact = 0;
+  }
+
+  emit(type, data = {}) {
+    this.events.push({ type, ...data });
+  }
+
+  // ---- input -------------------------------------------------------------------------
+
+  penDown(x, y) {
+    this.penQueue.push(['down', x, y]);
+  }
+
+  penMove(x, y) {
+    this.penQueue.push(['move', x, y]);
+  }
+
+  penUp() {
+    this.penQueue.push(['up', 0, 0]);
+  }
+
+  requestDash() {
+    if (this.agent) this.actionQueue.push({ type: 'dash' });
+    else this.dashBuffer = FEEL.DASH_BUFFER;
+  }
+
+  // Agent rules: a finished freehand stroke becomes one 8-point action.  As in inkroll's
+  // play.py it is resampled by arc length and stored relative to the ball *now*; the
+  // environment adds the ball's position at the decision it is executed on.
+  submitAgentStroke(worldPts) {
+    const pts = resample(worldPts, P.STROKE_POINTS);
+    const half = P.STROKE_WINDOW / 2;
+    const rel = pts.map(([x, y]) => [
+      Math.max(-half, Math.min(half, x - this.ball.x)),
+      Math.max(-half, Math.min(half, y - this.ball.y)),
+    ]);
+    this.actionQueue.push({ type: 'stroke', rel });
+  }
+
+  // Agent rules: true on the frames where a decision is taken.
+  get atDecision() {
+    return this.frame % P.ACTION_REPEAT === 0;
+  }
+
+  canDash() {
+    const grounded = this.inContact || (!this.agent && this.sinceContact <= FEEL.COYOTE * P.PHYSICS_HZ);
+    return this.dashCooldown <= 0 && grounded;
+  }
+
+  doDash() {
+    const b = this.ball;
+    // The benchmark dashes along the current motion.  Human players read "dash" as
+    // "forward", and a ball rolling back off a slope it could not climb would otherwise
+    // dash backwards, so in human mode it always goes toward the goal.
+    const dir = this.agent ? (Math.abs(b.vx) < 1e-3 ? 1 : Math.sign(b.vx)) : 1;
+    b.vx += dir * P.DASH_DV;
+    this.dashCooldown = P.DASH_COOLDOWN;
+    this.dashActive = P.DASH_ACTIVE;
+    this.emit('dash', { dir });
+  }
+
+  // ---- ink ---------------------------------------------------------------------------
+
+  _addSeg(ax, ay, bx, by, born, prevSeg, stroke, s) {
+    const len = Math.hypot(bx - ax, by - ay);
+    const seg = { ax, ay, bx, by, born, prev: prevSeg, next: null, stroke, s, len, idx: -1 };
+    if (prevSeg) prevSeg.next = seg;
+    this.segs.push(seg);
+    return seg;
+  }
+
+  _removeSeg(seg) {
+    if (seg.prev) seg.prev.next = null;
+    if (seg.next) seg.next.prev = null;
+    seg.dead = true;
+  }
+
+  _touchesBall(ax, ay, bx, by, margin) {
+    const r = R + margin;
+    return segDist2(this.ball.x, this.ball.y, ax, ay, bx, by) <= r * r;
+  }
+
+  _penEvent([kind, x, y]) {
+    const pen = this.pen;
+    if (kind === 'down') {
+      pen.down = true;
+      pen.tip = [x, y];
+      pen.last = [x, y];
+      pen.lastSeg = null;
+      pen.stroke = ++this.strokeCounter;
+      pen.s = 0;
+      return;
+    }
+    if (kind === 'up') {
+      pen.down = false;
+      pen.lastSeg = null;
+      return;
+    }
+    if (!pen.down) return;
+    // lazy brush: the tip only moves once the pointer pulls its string taut
+    const sd = Math.hypot(x - pen.tip[0], y - pen.tip[1]);
+    if (sd <= FEEL.PEN_STRING) return;
+    x -= ((x - pen.tip[0]) * FEEL.PEN_STRING) / sd;
+    y -= ((y - pen.tip[1]) * FEEL.PEN_STRING) / sd;
+    pen.tip = [x, y];
+    const [lx, ly] = pen.last;
+    const dist = Math.hypot(x - lx, y - ly);
+    if (dist < FEEL.SEG_MIN) return;
+    const k = Math.ceil(dist / FEEL.SEG_MAX);
+    for (let i = 0; i < k; i++) {
+      const ax = lx + ((x - lx) * i) / k;
+      const ay = ly + ((y - ly) * i) / k;
+      const bx = lx + ((x - lx) * (i + 1)) / k;
+      const by = ly + ((y - ly) * (i + 1)) / k;
+      this._layPiece(ax, ay, bx, by);
+    }
+    pen.last = [x, y];
+  }
+
+  _layPiece(ax, ay, bx, by) {
+    const pen = this.pen;
+    const len = Math.hypot(bx - ax, by - ay);
+    if (this._touchesBall(ax, ay, bx, by, FEEL.OVERLAP_MARGIN)) {
+      pen.lastSeg = null; // the stroke skips over the ball and continues past it
+      this.emit('blocked', { x: bx, y: by });
+      return;
+    }
+    if (pen.dry && this.ink >= FEEL.RESUME_INK) pen.dry = false;
+    if (pen.dry || len > this.ink) {
+      if (!pen.dry) this.emit('dry', { x: bx, y: by });
+      pen.dry = true;
+      pen.lastSeg = null;
+      return;
+    }
+    const prev = pen.lastSeg && !pen.lastSeg.dead ? pen.lastSeg : null;
+    pen.lastSeg = this._addSeg(ax, ay, bx, by, this.frame, prev, pen.stroke, pen.s);
+    pen.s += len;
+    this.ink -= len;
+    this.inkUsed += len;
+    this.emit('ink', { x: bx, y: by, s: pen.s });
+  }
+
+  // Agent rules, brief §3.7 steps 1-3: at most one of stroke / dash per decision.
+  _agentDecision() {
+    const a = this.actionQueue.shift();
+    if (!a) return;
+    if (a.type === 'dash') {
+      if (this.canDash()) this.doDash();
+      else this.emit('reject', { reason: 'dash' });
+      return;
+    }
+    const pts = a.world || a.rel.map(([x, y]) => [x + this.ball.x, y + this.ball.y]);
+    let cost = 0;
+    for (let i = 1; i < pts.length; i++) cost += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    if (cost < 1e-9) return;
+    if (cost > this.ink) {
+      this.emit('reject', { reason: 'ink' });
+      return;
+    }
+    for (let i = 1; i < pts.length; i++) {
+      if (this._touchesBall(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], 0)) {
+        this.emit('reject', { reason: 'overlap' });
+        return;
+      }
+    }
+    this.drawStrokeNow(pts);
+  }
+
+  // Place a whole polyline as one stroke (agent rules and the oracle).  Uses the ring
+  // buffer: the slot being written loses whatever stroke it held.
+  drawStrokeNow(pts) {
+    const old = this.slots[this.writePtr];
+    if (old && old.some((s) => !s.dead)) {
+      for (const s of old) if (!s.dead) this._removeSeg(s);
+      this.segs = this.segs.filter((s) => !s.dead);
+    }
+    const stroke = ++this.strokeCounter;
+    const segs = [];
+    let prev = null;
+    let s = 0;
+    let cost = 0;
+    for (let i = 1; i < pts.length; i++) {
+      prev = this._addSeg(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], this.frame, prev, stroke, s);
+      s += prev.len;
+      cost += prev.len;
+      segs.push(prev);
+    }
+    this.slots[this.writePtr] = segs;
+    this.writePtr = (this.writePtr + 1) % P.MAX_STROKES;
+    this.ink -= cost;
+    this.inkUsed += cost;
+    this.emit('stroke', { segs });
+    return segs;
+  }
+
+  // ---- one physics frame (§3.7 step 4) -----------------------------------------------
+
+  step() {
+    if (this.status !== 'play') return;
+    const b = this.ball;
+    this.prevBall.x = b.x;
+    this.prevBall.y = b.y;
+    for (const f of this.fallers) {
+      f.px = f.x;
+      f.py = f.y;
+    }
+
+    if (this.agent) {
+      if (this.frame % P.ACTION_REPEAT === 0) this._agentDecision();
+    } else {
+      for (const ev of this.penQueue) this._penEvent(ev);
+      this.penQueue.length = 0;
+      if (this.dashBuffer > 0 && this.canDash()) {
+        this.doDash();
+        this.dashBuffer = 0;
+      }
+    }
+
+    // colliders: level segments (+ scenery faces), then live ink with polyline adjacency
+    const col = this.col;
+    col.clear();
+    for (const s of this.static) col.add(s[0], s[1], s[2], s[3]);
+    const segs = this.segs;
+    for (const s of segs) s.idx = col.add(s.ax, s.ay, s.bx, s.by);
+    for (const s of segs) {
+      if (s.prev) col.prev[s.idx] = s.prev.idx;
+      if (s.next) col.next[s.idx] = s.next.idx;
+    }
+
+    // a. substeps: ball, then active fallers against the same colliders, then sensors
+    const lv = this.level;
+    let dead = false;
+    let won = false;
+    let contact = false;
+    let impact = 0;
+    let inx = 0;
+    let iny = 0;
+    for (let k = 0; k < P.SUBSTEPS && !dead && !won; k++) {
+      const rep = bodySubstep(b, R, col);
+      contact = rep.inContact;
+      if (rep.impact > impact) {
+        impact = rep.impact;
+        inx = rep.nx;
+        iny = rep.ny;
+      }
+      for (const f of this.fallers) {
+        if (f.state !== FALLER_ACTIVE) continue;
+        const fr = bodySubstep(f, P.FALLER_RADIUS, col);
+        if (fr.impact > 1 && !f.contact) this.emit('faller-land', { x: f.x, y: f.y, speed: fr.impact });
+        f.contact = fr.inContact;
+      }
+      let cause = null;
+      for (const h of lv.hazards) {
+        if (circleOverlapsBox(b.x, b.y, R, h.lo[0], h.lo[1], h.hi[0], h.hi[1])) cause = 'hazard';
+      }
+      for (const f of this.fallers) {
+        if (f.state === FALLER_ACTIVE && Math.hypot(f.x - b.x, f.y - b.y) < R + P.FALLER_RADIUS) cause = 'faller';
+      }
+      if (b.y < lv.killY) cause = 'fell';
+      if (cause) {
+        dead = true;
+        this.cause = cause;
+      } else {
+        const g = lv.goal;
+        won = circleOverlapsBox(b.x, b.y, R, g[0], g[1], g[2], g[3]);
+      }
+    }
+    this.inContact = contact;
+    this.sinceContact = contact ? 0 : this.sinceContact + 1;
+    if (impact > 0) this.emit('impact', { speed: impact, nx: inx, ny: iny });
+    this.lastImpact = impact;
+
+    // b. faller triggers
+    for (let i = 0; i < this.fallers.length; i++) {
+      const f = this.fallers[i];
+      if (f.state === FALLER_PENDING && f.trigger_x <= b.x) {
+        f.state = FALLER_ACTIVE;
+        f.x = f.sx;
+        f.y = f.sy;
+        f.vx = 0;
+        f.vy = 0;
+        this.emit('faller-drop', { i });
+      } else if (f.state === FALLER_ACTIVE && f.y < lv.killY) {
+        f.state = FALLER_DONE;
+      }
+    }
+
+    // c. timers: ink expiry, refill, dash
+    this.frame++;
+    let expired = false;
+    for (const s of segs) {
+      if (this.frame - s.born >= LIFETIME_FRAMES) {
+        this._removeSeg(s);
+        expired = true;
+      }
+    }
+    if (expired) {
+      const live = segs.filter((s) => !s.dead);
+      for (const s of segs) if (s.dead) this.emit('melt', { seg: s });
+      this.segs = live;
+    }
+    this.ink = Math.min(P.INK_MAX, this.ink + P.INK_REFILL_RATE * FRAME_DT);
+    this.dashCooldown = Math.max(0, this.dashCooldown - FRAME_DT);
+    this.dashActive = Math.max(0, this.dashActive - FRAME_DT);
+    this.dashBuffer = Math.max(0, this.dashBuffer - FRAME_DT);
+
+    // d. progress, checkpoints, outcome
+    this.maxX = Math.max(this.maxX, b.x);
+    const next = lv.checkpoints[this.cp + 1];
+    if (!this.agent && next && b.x >= next.at && !dead) {
+      this.cp += 1;
+      this.emit('checkpoint', { i: this.cp });
+    }
+    if (this.agent && this.frame % P.ACTION_REPEAT === 0) this.t++;
+    if (dead) {
+      this.status = 'dead';
+      this.deaths++;
+      this.emit('death', { cause: this.cause });
+    } else if (won) {
+      this.status = 'won';
+      this.emit('goal');
+    } else if (this.agent && this.t >= P.MAX_STEPS) {
+      this.status = 'timeout';
+      this.emit('timeout');
+    }
+  }
+
+  // Time on the clock, in seconds.
+  get time() {
+    return this.frame / P.PHYSICS_HZ;
+  }
+}
+
+// Resample a polyline to n points evenly spaced by arc length (play.py resample_polyline).
+function resample(pts, n) {
+  if (pts.length === 1) return Array.from({ length: n }, () => [...pts[0]]);
+  const s = [0];
+  for (let i = 1; i < pts.length; i++) {
+    s.push(s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  }
+  const total = s[s.length - 1];
+  if (total < 1e-6) return Array.from({ length: n }, () => [...pts[0]]);
+  const out = [];
+  let j = 0;
+  for (let i = 0; i < n; i++) {
+    const t = (total * i) / (n - 1);
+    while (j < pts.length - 2 && s[j + 1] < t) j++;
+    const u = (t - s[j]) / Math.max(s[j + 1] - s[j], 1e-12);
+    const w = Math.max(0, Math.min(1, u));
+    out.push([pts[j][0] + (pts[j + 1][0] - pts[j][0]) * w, pts[j][1] + (pts[j + 1][1] - pts[j][1]) * w]);
+  }
+  return out;
+}
+
+return { FALLER_PENDING, FALLER_ACTIVE, FALLER_DONE, World, resample };
+})();
+
+// ---- src/run.js
+__mod["src/run.js"] = (() => {
+// One attempt at a level: the World plus the bits of game flow that must be deterministic
+// for replays -- the respawn delay and hold after a fall, counted in simulation frames
+// rather than wall-clock seconds, and the clock the par time is measured against (which
+// keeps running through falls).
+
+const { FEEL, P } = __mod["engine/params.js"];
+const { World } = __mod["engine/world.js"];
+
+const DEAD_FRAMES = Math.round(FEEL.RESPAWN_DELAY * P.PHYSICS_HZ);
+const HOLD_FRAMES = Math.round(FEEL.RESPAWN_HOLD * P.PHYSICS_HZ);
+
+class Run {
+  constructor(level) {
+    this.level = level;
+    this.world = new World(level);
+    this.frame = 0; // run clock, frames, including time spent dead or held
+    this.dead = 0; // frames left before respawn
+    this.hold = 0; // frames left before the ball moves again after a respawn
+    this.falls = 0;
+    this.events = [];
+  }
+
+  get time() {
+    return this.frame / P.PHYSICS_HZ;
+  }
+
+  get status() {
+    const s = this.world.status;
+    return s === 'dead' ? 'dead' : s === 'won' ? 'won' : this.hold > 0 ? 'hold' : 'play';
+  }
+
+  get finished() {
+    return this.world.status === 'won';
+  }
+
+  penDown(x, y) {
+    this.world.penDown(x, y);
+  }
+
+  penMove(x, y) {
+    this.world.penMove(x, y);
+  }
+
+  penUp() {
+    this.world.penUp();
+  }
+
+  dash() {
+    this.world.requestDash();
+  }
+
+  // While the world is not stepping, the previous-frame positions the renderer
+  // interpolates from must equal the current ones, or the last frame's motion replays.
+  _freeze() {
+    const w = this.world;
+    w.prevBall.x = w.ball.x;
+    w.prevBall.y = w.ball.y;
+    for (const f of w.fallers) {
+      f.px = f.x;
+      f.py = f.y;
+    }
+  }
+
+  // Advance one 60 Hz frame.  Events from the world are collected in this.events for the
+  // caller to drain (effects, sound).
+  step() {
+    const w = this.world;
+    if (w.status === 'won') return;
+    this.frame++;
+    if (w.status === 'dead' || this.hold > 0) this._freeze();
+    if (w.status === 'dead') {
+      if (--this.dead <= 0) {
+        w.reset(w.cp);
+        this.hold = HOLD_FRAMES;
+        this.events.push({ type: 'respawn', cp: w.cp });
+      }
+      return;
+    }
+    if (this.hold > 0) {
+      this.hold--;
+      return;
+    }
+    w.step();
+    for (const ev of w.events) {
+      this.events.push(ev);
+      if (ev.type === 'death') {
+        this.falls++;
+        this.dead = DEAD_FRAMES;
+      }
+    }
+    w.events.length = 0;
+  }
+}
+
+return { DEAD_FRAMES, HOLD_FRAMES, Run };
+})();
+
+// ---- src/camera.js
+__mod["src/camera.js"] = (() => {
+// World <-> screen mapping and a camera that follows the hero.  World units are metres,
+// y up; screen units are CSS pixels, y down.
+
+const VIEW_H = 9; // metres of world visible vertically on a wide screen
+const VIEW_W_MIN = 14; // at least this much horizontally on a narrow one
+
+class Camera {
+  constructor() {
+    this.x = 0; // world point at the screen centre
+    this.y = 0;
+    this.scale = 60; // px per metre
+    this.w = 1;
+    this.h = 1;
+  }
+
+  resize(w, h) {
+    this.w = w;
+    this.h = h;
+    this.scale = Math.min(h / VIEW_H, w / VIEW_W_MIN);
+  }
+
+  toScreen(x, y) {
+    return [(x - this.x) * this.scale + this.w / 2, (this.y - y) * this.scale + this.h / 2];
+  }
+
+  toWorld(sx, sy) {
+    return [(sx - this.w / 2) / this.scale + this.x, this.y - (sy - this.h / 2) / this.scale];
+  }
+
+  // Follow a point with a little look-ahead in x, clamped to the level's bounds.
+  // `snap` jumps straight there (level start, respawn).
+  follow(px, py, vx, bounds, dt, snap = false) {
+    const halfW = this.w / 2 / this.scale;
+    let tx = px + Math.max(-1, Math.min(2.5, vx * 0.4)) + 1.5;
+    let ty = py + 0.8;
+    if (bounds) {
+      tx = Math.max(bounds.x0 + halfW - 0.6, Math.min(bounds.x1 - halfW + 0.6, tx));
+      if (bounds.x1 - bounds.x0 + 1.2 < 2 * halfW) tx = (bounds.x0 + bounds.x1) / 2;
+    }
+    if (snap) {
+      this.x = tx;
+      this.y = ty;
+      return;
+    }
+    const kx = 1 - Math.exp(-dt * 4);
+    const ky = 1 - Math.exp(-dt * 2.5);
+    this.x += (tx - this.x) * kx;
+    this.y += (ty - this.y) * ky;
+  }
+}
+
+return { VIEW_H, VIEW_W_MIN, Camera };
+})();
+
+// ---- src/input.js
+__mod["src/input.js"] = (() => {
+// Pointer (mouse, pen, touch) and keyboard input, turned into world-space pen events and
+// actions.  Pen events are queued on the World and consumed at the start of the next
+// physics frame, so input is read every 60 Hz frame whatever the display rate.
+
+const DEFAULT_KEYS = {
+  dash: ['Space'],
+  restart: ['KeyR'],
+  pause: ['Escape', 'KeyP'],
+};
+
+class Input {
+  constructor(canvas, camera, handlers) {
+    this.canvas = canvas;
+    this.camera = camera;
+    this.h = handlers; // {penDown(x,y), penMove(x,y), penUp(), action(name)}
+    this.keys = DEFAULT_KEYS;
+    this.pointerId = null;
+    this.touches = new Set();
+    canvas.style.touchAction = 'none';
+    canvas.addEventListener('pointerdown', (e) => this.down(e));
+    canvas.addEventListener('pointermove', (e) => this.move(e));
+    canvas.addEventListener('pointerup', (e) => this.up(e));
+    canvas.addEventListener('pointercancel', (e) => this.up(e));
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('keydown', (e) => this.key(e));
+  }
+
+  world(e) {
+    const r = this.canvas.getBoundingClientRect();
+    return this.camera.toWorld(e.clientX - r.left, e.clientY - r.top);
+  }
+
+  down(e) {
+    if (e.pointerType === 'touch') {
+      this.touches.add(e.pointerId);
+      // a second finger while drawing is a dash
+      if (this.touches.size === 2) {
+        this.h.action('dash');
+        return;
+      }
+    }
+    if (e.button !== undefined && e.button > 0 && e.pointerType === 'mouse') {
+      if (e.button === 2) this.h.action('dash');
+      return;
+    }
+    if (this.pointerId !== null) return;
+    this.pointerId = e.pointerId;
+    this.canvas.setPointerCapture?.(e.pointerId);
+    this.h.penDown(...this.world(e));
+    e.preventDefault();
+  }
+
+  move(e) {
+    if (e.pointerId !== this.pointerId) return;
+    const list = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
+    for (const ev of list && list.length ? list : [e]) this.h.penMove(...this.world(ev));
+  }
+
+  up(e) {
+    this.touches.delete(e.pointerId);
+    if (e.pointerId !== this.pointerId) return;
+    this.pointerId = null;
+    this.h.penUp();
+  }
+
+  key(e) {
+    if (e.repeat) return;
+    for (const [action, codes] of Object.entries(this.keys)) {
+      if (codes.includes(e.code)) {
+        this.h.action(action);
+        e.preventDefault();
+        return;
+      }
+    }
+  }
+}
+
+return { DEFAULT_KEYS, Input };
+})();
+
+// ---- src/loop.js
+__mod["src/loop.js"] = (() => {
+// Fixed-step driver: the simulation advances in whole 60 Hz frames, the screen draws at
+// whatever rate the display runs and interpolates between the last two frames.
+//
+// `speed` < 1 (the relaxed setting) slows the clock the simulation is fed from; the
+// simulation itself still steps in exact 1/60 s frames, so a replay is the same at any
+// speed.
+
+const { FRAME_DT } = __mod["engine/params.js"];
+
+const MAX_CATCH_UP = 8; // frames per display refresh before we drop time (tab was hidden)
+
+class Loop {
+  constructor({ step, draw, speed = 1 }) {
+    this.step = step;
+    this.draw = draw;
+    this.speed = speed;
+    this.acc = 0;
+    this.last = null;
+    this.running = false;
+    this.paused = false;
+    this._tick = (t) => this.tick(t);
+  }
+
+  start() {
+    if (this.running) return;
+    this.running = true;
+    this.last = null;
+    requestAnimationFrame(this._tick);
+  }
+
+  stop() {
+    this.running = false;
+  }
+
+  tick(now) {
+    if (!this.running) return;
+    const dt = this.last === null ? 0 : Math.min(0.25, (now - this.last) / 1000);
+    this.last = now;
+    if (!this.paused) {
+      this.acc += dt * this.speed;
+      let n = 0;
+      while (this.acc >= FRAME_DT && n < MAX_CATCH_UP) {
+        this.step();
+        this.acc -= FRAME_DT;
+        n++;
+      }
+      if (n === MAX_CATCH_UP) this.acc = 0;
+    }
+    this.draw(this.paused ? 1 : this.acc / FRAME_DT, this.paused ? 0 : dt * this.speed);
+    requestAnimationFrame(this._tick);
+  }
+}
+
+return { Loop };
+})();
+
+// ---- src/devview.js
+__mod["src/devview.js"] = (() => {
+// A plain, style-free view of the simulation: grey terrain, black ink, a circle for the
+// hero.  It is the placeholder until an art direction is chosen, and it stays on as the
+// editor's and tests' view of what the physics actually sees.
+
+const { P } = __mod["engine/params.js"];
+const { FALLER_ACTIVE } = __mod["engine/world.js"];
+
+const R = P.BALL_RADIUS;
+
+function drawDev(ctx, cam, world, alpha, { inkMax = P.INK_MAX } = {}) {
+  const lv = world.level;
+  const s = cam.scale;
+  ctx.fillStyle = '#f4f4f4';
+  ctx.fillRect(0, 0, cam.w, cam.h);
+
+  const path = (pts, close) => {
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => {
+      const [sx, sy] = cam.toScreen(x, y);
+      if (i) ctx.lineTo(sx, sy);
+      else ctx.moveTo(sx, sy);
+    });
+    if (close) ctx.closePath();
+  };
+
+  // terrain
+  ctx.fillStyle = '#b9b9b9';
+  ctx.strokeStyle = '#555';
+  ctx.lineWidth = 1;
+  for (const t of lv.source.terrain) {
+    path(t.pts, true);
+    ctx.fill();
+    ctx.stroke();
+  }
+  // hazards
+  ctx.fillStyle = 'rgba(200,40,40,0.35)';
+  for (const h of lv.hazards) {
+    const [x0, y0] = cam.toScreen(h.lo[0], h.hi[1]);
+    ctx.fillRect(x0, y0, (h.hi[0] - h.lo[0]) * s, (h.hi[1] - h.lo[1]) * s);
+  }
+  // goal
+  {
+    const g = lv.goal;
+    const [x0, y0] = cam.toScreen(g[0], g[3]);
+    ctx.strokeStyle = '#2a7';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x0, y0, (g[2] - g[0]) * s, (g[3] - g[1]) * s);
+  }
+  // checkpoints
+  ctx.strokeStyle = '#27a';
+  for (const c of lv.checkpoints.slice(1)) {
+    path([[c.at, c.y], [c.at, c.y + 1.2]]);
+    ctx.stroke();
+  }
+  // ink
+  ctx.strokeStyle = '#111';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = Math.max(2, 0.05 * s);
+  for (const g of world.segs) {
+    path([[g.ax, g.ay], [g.bx, g.by]]);
+    ctx.stroke();
+  }
+  // fallers
+  ctx.fillStyle = '#733';
+  for (const f of world.fallers) {
+    if (f.state !== FALLER_ACTIVE) continue;
+    const [sx, sy] = cam.toScreen(f.px + (f.x - f.px) * alpha, f.py + (f.y - f.py) * alpha);
+    ctx.beginPath();
+    ctx.arc(sx, sy, P.FALLER_RADIUS * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // hero
+  const b = world.ball;
+  const pb = world.prevBall;
+  const [bx, by] = cam.toScreen(pb.x + (b.x - pb.x) * alpha, pb.y + (b.y - pb.y) * alpha);
+  ctx.fillStyle = world.status === 'dead' ? '#a33' : '#333';
+  ctx.beginPath();
+  ctx.arc(bx, by, R * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  // ink and dash meters
+  ctx.fillStyle = '#ddd';
+  ctx.fillRect(16, 16, 200, 10);
+  ctx.fillStyle = '#111';
+  ctx.fillRect(16, 16, 200 * (world.ink / inkMax), 10);
+  ctx.fillStyle = world.dashCooldown > 0 ? '#bbb' : '#2a7';
+  ctx.fillRect(16, 32, 200 * (1 - world.dashCooldown / P.DASH_COOLDOWN), 4);
+  ctx.fillStyle = '#333';
+  ctx.font = '14px system-ui, sans-serif';
+  ctx.fillText(`${lv.name}  ${world.time.toFixed(2)} s  ${world.status}`, 16, 56);
+}
+
+return { drawDev };
+})();
+
+// ---- src/main.js
+__mod["src/main.js"] = (() => {
+// Entry point.  For now: load one level (?level=<id>, default "blank") and play it in the
+// plain developer view.
+
+const { compileLevel } = __mod["src/level.js"];
+const { loadLevelFile } = __mod["src/levels.js"];
+const { Run } = __mod["src/run.js"];
+const { Camera } = __mod["src/camera.js"];
+const { Input } = __mod["src/input.js"];
+const { Loop } = __mod["src/loop.js"];
+const { drawDev } = __mod["src/devview.js"];
+
+async function boot() {
+  const canvas = document.getElementById('view');
+  const ctx = canvas.getContext('2d');
+  const cam = new Camera();
+  const params = new URLSearchParams(location.search);
+  const id = params.get('level') || 'blank';
+  const level = compileLevel(await loadLevelFile(id));
+  let run = new Run(level);
+  let snap = true;
+
+  const resize = () => {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(window.innerWidth * dpr);
+    canvas.height = Math.round(window.innerHeight * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cam.resize(window.innerWidth, window.innerHeight);
+  };
+  window.addEventListener('resize', resize);
+  resize();
+  new Input(canvas, cam, {
+    penDown: (x, y) => run.penDown(x, y),
+    penMove: (x, y) => run.penMove(x, y),
+    penUp: () => run.penUp(),
+    action: (name) => {
+      if (name === 'dash') run.dash();
+      if (name === 'restart') {
+        run = new Run(level);
+        snap = true;
+      }
+      if (name === 'pause') loop.paused = !loop.paused;
+    },
+  });
+
+  const loop = new Loop({
+    step: () => {
+      run.step();
+      if (run.events.some((e) => e.type === 'respawn')) snap = true;
+      run.events.length = 0;
+    },
+    // The camera is render-only, so it follows the interpolated ball at display rate.
+    draw: (alpha, dt) => {
+      const w = run.world;
+      const x = w.prevBall.x + (w.ball.x - w.prevBall.x) * alpha;
+      const y = w.prevBall.y + (w.ball.y - w.prevBall.y) * alpha;
+      cam.follow(x, y, w.ball.vx, level.bounds, dt, snap);
+      snap = false;
+      drawDev(ctx, cam, w, alpha);
+    },
+  });
+  loop.start();
+  document.documentElement.dataset.ready = '1';
+}
+
+boot().catch((e) => {
+  document.body.insertAdjacentHTML('beforeend', `<pre id="boot-error">${String(e && e.stack || e)}</pre>`);
+  throw e;
+});
+
+return {  };
+})();
+</script>
+</body>
+</html>

@@ -28,3 +28,26 @@ first, plus a fresh run against the JAX fixtures.
 (worlds, tips, saves) is part of the prototype's campaign, which this game does not carry.
 The test now builds the same benchmark levels the same way (`buildLevel({id, seed, prims})`
 with scenery faces on) inline, so what it checks is unchanged.
+
+## Game skeleton
+
+**5. Levels are JSON files of closed terrain polygons plus objects (format 1, provisional).**
+Every polygon edge is a static collider. The polygons extend below the screen to give a
+filled ground to draw. The kill height defaults to 5 m below the lowest start, checkpoint
+or goal (the benchmark's `KILL_Y`), not below the lowest polygon point. The format is
+written up in full with the editor (step 3).
+
+**6. Falls, respawns and the clock are counted in simulation frames.** The prototype timed
+the respawn delay and hold in wall-clock seconds, so a recorded input sequence could not
+replay a run with a fall. `src/run.js` counts them in 60 Hz frames: 51 frames dead
+(`FEEL.RESPAWN_DELAY`), then 36 frames held (`FEEL.RESPAWN_HOLD`). The run clock keeps
+running through both, so a fall costs time against par.
+
+**7. The camera is render-only.** It follows the interpolated hero at display rate, so the
+simulation never depends on it. Pointer positions are mapped to world space with the
+camera as drawn when the event arrives.
+
+**8. The offline build is a small bundler of our own (`tools/build.mjs`).** It flattens the
+ES modules into one classic script and embeds every level file. It writes
+`dist/game.html`, which opens by double-click. Screenshot checks use the pre-installed
+Playwright through `tools/shoot.mjs` and stay out of `npm test`, which has no dependencies.
