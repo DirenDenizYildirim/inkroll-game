@@ -179,6 +179,12 @@ export class Sound {
       case 'faller-land':
         this.tone(90, { peak: 0.25, decay: 0.15, glide: 60 });
         break;
+      case 'gust': {
+        // a breath of noise swelling and falling, quieter the further off the gust is
+        const k = Math.max(0, 1 - ev.d / 14);
+        if (k > 0) this.hiss({ f: 380, sweep: 900, q: 0.6, a: 0.25, peak: 0.14 * k, decay: 0.7 });
+        break;
+      }
     }
   }
 

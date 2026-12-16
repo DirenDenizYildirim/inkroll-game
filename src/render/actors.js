@@ -372,3 +372,55 @@ export function drawDashMark(c, x, y, alpha, t) {
   }
   c.restore();
 }
+
+// Wind: carved streaks drifting downwind through the box, each with a curl at its head.
+// `state` is windState(): a gust at rest shows a few faint, nearly still streaks, which stir
+// in the last 0.6 s before it blows.  Motion and shape carry it, not colour.
+export function drawWind(c, w, i, t, state) {
+  const W = w.hi[0] - w.lo[0];
+  const H = w.hi[1] - w.lo[1];
+  const f = Math.hypot(w.ax, w.ay) || 1;
+  const dx = w.ax / f;
+  const dy = w.ay / f;
+  const warn = !state.on && state.left < 0.6;
+  const strength = state.on ? 1 : warn ? 0.5 : 0.2;
+  const speed = state.on ? 1.2 + f * 0.3 : warn ? 0.9 : 0.12;
+  const r = rng(7919 + i * 104729);
+  const n = Math.max(4, Math.round((W * H) / 0.9));
+  c.fillStyle = KEY;
+  c.strokeStyle = KEY;
+  for (let k = 0; k < n; k++) {
+    const u0 = r() * W;
+    const v0 = r() * H;
+    const len = 0.4 + r() * 0.45;
+    const travel = t * speed * (0.75 + r() * 0.5);
+    const x = w.lo[0] + ((((u0 + dx * travel) % W) + W) % W);
+    const y = w.lo[1] + ((((v0 + dy * travel) % H) + H) % H);
+    // fade in and out at the box's edges, so streaks do not pop
+    const edge = Math.min(x - w.lo[0], w.hi[0] - x, y - w.lo[1], w.hi[1] - y, len);
+    const a = strength * Math.min(1, edge / 0.45);
+    if (a < 0.03) continue;
+    c.globalAlpha = a * 0.62;
+    const tx = x - dx * len;
+    const ty = y - dy * len;
+    const nx = -dy;
+    const ny = dx;
+    const hw = 0.028;
+    c.beginPath();
+    c.moveTo(tx, ty);
+    c.lineTo(x + nx * hw, y + ny * hw);
+    c.lineTo(x - nx * hw, y - ny * hw);
+    c.closePath();
+    c.fill();
+    // the curl: a quarter turn back over the streak
+    c.lineWidth = 0.022;
+    c.beginPath();
+    const cr = len * 0.16;
+    const cx = x + nx * cr;
+    const cy = y + ny * cr;
+    const a0 = Math.atan2(-ny, -nx);
+    c.arc(cx, cy, cr, a0, a0 + Math.PI * 1.1);
+    c.stroke();
+  }
+  c.globalAlpha = 1;
+}

@@ -13,6 +13,7 @@ export const PARAM_KEYS = ['inkMax', 'inkRefill', 'inkLife'];
 // wall.  Only the look depends on it; touching the box is a fall either way.
 export const FACES = ['up', 'down', 'left', 'right'];
 
+export const MAX_WIND = 30; // m/s², a little over three times gravity
 const KILL_MARGIN = 5; // m below the lowest walkable point, as the benchmark's KILL_Y
 const BODY_DEPTH = 3; // surface bodies reach this far below the kill height
 
@@ -71,6 +72,15 @@ export function validateLevel(L) {
     for (const [j, c] of (L.checkpoints || []).entries()) {
       need(f.trigger > (c.at ?? c.x) || f.x < c.x,
         `fallers[${i}] drops before checkpoints[${j}] but hangs after it: move its trigger past the checkpoint`);
+    }
+  }
+  for (const [i, w] of (L.winds || []).entries()) {
+    need(w && isBox(w.box), `winds[${i}].box must be [x0, y0, x1, y1]`);
+    need(w && isPt(w.force) && Math.hypot(w.force[0], w.force[1]) <= MAX_WIND, `winds[${i}].force must be [ax, ay] in m/s², at most ${MAX_WIND}`);
+    if (w && w.gust !== undefined) {
+      const g = w.gust;
+      need(g && isNum(g.period) && isNum(g.on) && g.on > 0 && g.on < g.period && (g.phase === undefined || isNum(g.phase)),
+        `winds[${i}].gust needs period > on > 0, and phase a number if given`);
     }
   }
   for (const [i, g] of (L.pickups || []).entries()) need(g && isNum(g.x) && isNum(g.y), `pickups[${i}] needs x and y`);
@@ -155,6 +165,10 @@ export function compileLevel(L) {
     bodies,
     hazards: (L.hazards || []).map((h) => ({ lo: [h.box[0], h.box[1]], hi: [h.box[2], h.box[3]], kind: h.kind || 'thorns', face: h.face || 'up' })),
     fallers: (L.fallers || []).map((f) => ({ trigger_x: f.trigger, spawn: [f.x, f.y], prim: -1 })),
+    winds: (L.winds || []).map((w) => ({
+      lo: [w.box[0], w.box[1]], hi: [w.box[2], w.box[3]], ax: w.force[0], ay: w.force[1],
+      period: w.gust ? w.gust.period : 0, on: w.gust ? w.gust.on : 0, phase: w.gust ? w.gust.phase || 0 : 0,
+    })),
     pickups: (L.pickups || []).map((g) => ({ x: g.x, y: g.y })),
     guides: (L.guides || []).map((g) => ({ at: g.at ?? (g.pts ? g.pts[0][0] - 1.5 : 0), pts: g.pts || null, dash: !!g.dash, show: g.show || 'falls', below: g.below ?? null, back: !!g.back })),
     goal: [...L.goal],

@@ -240,3 +240,46 @@ test('a respawn re-hangs burrs dropped after the checkpoint and clears those dro
   assert.ok(bad.some((p) => /fallers\[0\] drops before checkpoints\[0\]/.test(p)), 'refused');
   assert.deepEqual(validateLevel(sample({ checkpoints: [{ x: 5, y: 1, at: 3 }], fallers: [{ trigger: 4, x: 8, y: 4 }] })), [], 'fine once the line is before the trigger');
 });
+
+test('wind pushes the hero and burrs inside its box only; a gust blows on its own clock', () => {
+  const flat = (extra) => sample({
+    terrain: [{ surface: [[0, 1], [60, 1]] }], hazards: [], checkpoints: [], start: [0.5, 1], goal: [58, 0.8, 59, 2.4], ...extra,
+  });
+  const xAfter = (L, frames) => {
+    const run = new Run(compileLevel(L));
+    for (let f = 0; f < frames; f++) run.step();
+    return run.world;
+  };
+  const calm = xAfter(flat({}), 120);
+  const tail = xAfter(flat({ winds: [{ box: [0, 0, 60, 5], force: [3, 0] }] }), 120);
+  const head = xAfter(flat({ winds: [{ box: [0, 0, 60, 5], force: [-3, 0] }] }), 120);
+  assert.ok(tail.ball.x > calm.ball.x + 2, `a tailwind carries the hero further (${tail.ball.x} vs ${calm.ball.x})`);
+  assert.ok(head.ball.vx < 0, 'a headwind stops the hero and blows it back');
+  const away = xAfter(flat({ winds: [{ box: [20, 0, 30, 5], force: [-3, 0] }] }), 120);
+  assert.equal(away.ball.x, calm.ball.x, 'a wind box the hero has not reached does nothing');
+  // an updraft lifts the hero off the ground
+  const up = xAfter(flat({ winds: [{ box: [0, 0, 60, 6], force: [0, 12] }] }), 60);
+  assert.ok(up.ball.y > 2, `lifted to y=${up.ball.y}`);
+  // a gust: on for the first 0.5 s of every 2 s
+  const gust = { box: [0, 0, 60, 5], force: [3, 0], gust: { period: 2, on: 0.5 } };
+  const run = new Run(compileLevel(flat({ winds: [gust] })));
+  const gusts = [];
+  for (let f = 0; f < 60 * 4.2; f++) {
+    run.step();
+    for (const e of run.events) if (e.type === 'gust') gusts.push(run.frame);
+    run.events.length = 0;
+  }
+  assert.deepEqual(gusts.map((f) => Math.round(f / 60)), [2, 4], 'a gust event each time it starts again');
+  const once = xAfter(flat({ winds: [{ ...gust, gust: { period: 100, on: 0.5 } }] }), 120);
+  assert.ok(once.ball.x > calm.ball.x + 0.2 && once.ball.x < tail.ball.x - 1, 'half a second of wind is less than two');
+  // burrs are blown too
+  const burr = (winds) => {
+    const w = xAfter(flat({ fallers: [{ trigger: 0, x: 10, y: 4 }], winds }), 90);
+    return w.fallers[0].x;
+  };
+  assert.equal(burr([]), 10);
+  assert.ok(burr([{ box: [5, 0, 15, 5], force: [4, 0] }]) > 11, 'a burr drifts downwind');
+  // validation
+  const bad = validateLevel(flat({ winds: [{ box: [3, 0, 1, 2], force: [40, 0], gust: { period: 1, on: 2 } }] }));
+  assert.equal(bad.length, 3, bad.join('\n'));
+});

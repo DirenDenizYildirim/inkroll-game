@@ -326,3 +326,17 @@ the bottoms. The dash's speed lasts many seconds on a slope, so IV.6 has wells t
 the hero against a rock face and drop it into a passage between the stretches that need
 a dash. IV.6 and IV.7 have high roads, and the recorded lines and par take them. Details
 in docs/WORLD4.md.
+
+**44. Wind is an outside force on the hero and the burrs, not on ink.** Room V's new
+element is a wind box (`winds` in the level file): while the centre of the ball or of a
+burr is inside it, it gains an acceleration on every substep, just before the substep's own
+integration, the way the dash adds speed. The contact model and its constants are
+untouched, and the benchmark levels have no winds, so the parity tests are unaffected.
+Wind does not push ink and ink does not block wind, so the player's answers to wind are
+the same verbs: a wall that stops the hero being blown back, a ramp into an updraft, a
+dash through a headwind. A
+gust blows for part of a fixed cycle on the clock of the current life, so it starts again
+at a respawn and a retry meets the same timing. The game shows wind only through motion
+and shape: carved streaks that drift downwind, fall faint and still while a gust rests,
+and stir 0.6 s before it blows. Tests cover tail, head and updrafts, a box the hero has
+not reached, gust timing and events, burrs drifting, and validation.

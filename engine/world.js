@@ -17,6 +17,16 @@ export const FALLER_ACTIVE = 1;
 export const FALLER_DONE = 2;
 
 const R = P.BALL_RADIUS;
+const SUB_DT = FRAME_DT / P.SUBSTEPS;
+
+// Wind (a game level object, DECISIONS 44).  Is wind `w` blowing at frame `frame` of the
+// current life, and how long until it changes?  A steady wind always blows; a gust blows
+// for `on` s of every `period` s, starting `phase` s into its cycle.
+export function windState(w, frame) {
+  if (!w.period) return { on: true, left: Infinity };
+  const t = (((frame * FRAME_DT + w.phase) % w.period) + w.period) % w.period;
+  return t < w.on ? { on: true, left: w.on - t } : { on: false, left: w.period - t };
+}
 
 function segDist2(px, py, ax, ay, bx, by) {
   const abx = bx - ax;
@@ -87,6 +97,7 @@ export class World {
         }
       }
     }
+    this.blowing = [];
     this.status = 'play';
     this.cause = null;
     this.maxX = this.ball.x;
@@ -324,8 +335,31 @@ export class World {
       if (s.next) col.next[s.idx] = s.next.idx;
     }
 
-    // a. substeps: ball, then active fallers against the same colliders, then sensors
+    // Wind: inside a blowing wind box, the ball and the burrs gain the wind's acceleration
+    // on every substep, just before the substep's own integration.  It is an outside force
+    // like the dash; the contact model is untouched.
     const lv = this.level;
+    const winds = lv.winds || [];
+    const blowing = (this.blowing ||= []);
+    for (let i = 0; i < winds.length; i++) {
+      const on = windState(winds[i], this.frame).on;
+      if (on && blowing[i] === false) {
+        const w = winds[i];
+        this.emit('gust', { i, d: Math.max(0, w.lo[0] - b.x, b.x - w.hi[0]) });
+      }
+      blowing[i] = on;
+    }
+    const blow = (o) => {
+      for (let i = 0; i < winds.length; i++) {
+        const w = winds[i];
+        if (blowing[i] && o.x >= w.lo[0] && o.x <= w.hi[0] && o.y >= w.lo[1] && o.y <= w.hi[1]) {
+          o.vx += w.ax * SUB_DT;
+          o.vy += w.ay * SUB_DT;
+        }
+      }
+    };
+
+    // a. substeps: ball, then active fallers against the same colliders, then sensors
     let dead = false;
     let won = false;
     let contact = false;
@@ -333,6 +367,7 @@ export class World {
     let inx = 0;
     let iny = 0;
     for (let k = 0; k < P.SUBSTEPS && !dead && !won; k++) {
+      if (winds.length) blow(b);
       const rep = bodySubstep(b, R, col);
       contact = rep.inContact;
       if (rep.impact > impact) {
@@ -342,6 +377,7 @@ export class World {
       }
       for (const f of this.fallers) {
         if (f.state !== FALLER_ACTIVE) continue;
+        if (winds.length) blow(f);
         const fr = bodySubstep(f, P.FALLER_RADIUS, col);
         if (fr.impact > 1 && !f.contact) this.emit('faller-land', { x: f.x, y: f.y, speed: fr.impact });
         f.contact = fr.inContact;

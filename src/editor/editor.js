@@ -34,13 +34,14 @@ const TOOLS = [
   ['seed', 'Seed', 'K', 'Click where a seed hangs. Reward bold lines.'],
   ['thorns', 'Thorns', 'H', 'Drag a box, usually across the bottom of a pit (or click for a standard one). O turns a selected bed: up, right, down, left.'],
   ['burr', 'Burr', 'F', 'Click where the burr hangs, then click the x that triggers its drop.'],
+  ['wind', 'Wind', 'A', 'Drag the box where the wind blows (or click for a standard one). O turns a selected wind; set force and gust in the selection box.'],
   ['guide', 'Guide', 'L', 'Click the stroke a player should draw; Enter to finish. Edit at / dash / show in the selection box.'],
 ];
 const TOOL_KEYS = Object.fromEntries(TOOLS.map(([id, , k]) => [`Key${k}`, id]));
 const COL = {
   bg: '#F7F1E3', grid: 'rgba(28,24,20,0.07)', grid5: 'rgba(28,24,20,0.16)', body: 'rgba(28,24,20,0.82)', edge: '#1C1814',
   sel: '#E08A1E', hover: '#3F7FBF', thorns: '#B0306A', goal: '#2F7D4F', cp: '#2F5E9E', seed: '#8A6D1E',
-  burr: '#5C3F8F', guide: '#E0442A', kill: '#B0306A', draft: '#3F7FBF', trace: '#2F5E9E',
+  burr: '#5C3F8F', wind: '#2F7F86', guide: '#E0442A', kill: '#B0306A', draft: '#3F7FBF', trace: '#2F5E9E',
 };
 
 // ---- state ----------------------------------------------------------------------------
@@ -319,6 +320,7 @@ function handles() {
   (L.pickups || []).forEach((c, i) => out.push({ kind: 'pickups', i, p: [c.x, c.y] }));
   (L.hazards || []).forEach((h, i) => out.push({ kind: 'hazards', i, part: 0, p: [h.box[0], h.box[1]] }, { kind: 'hazards', i, part: 1, p: [h.box[2], h.box[3]] }));
   (L.fallers || []).forEach((f, i) => out.push({ kind: 'fallers', i, part: 'spawn', p: [f.x, f.y] }, { kind: 'fallers', i, part: 'trigger', p: [f.trigger, f.y - 1] }));
+  (L.winds || []).forEach((w, i) => out.push({ kind: 'winds', i, part: 0, p: [w.box[0], w.box[1]] }, { kind: 'winds', i, part: 1, p: [w.box[2], w.box[3]] }));
   (L.guides || []).forEach((g, i) => {
     (g.pts || []).forEach((p, v) => out.push({ kind: 'guides', i, part: v, p }));
     out.push({ kind: 'guides', i, part: 'at', p: [guideAt(g), (g.pts ? g.pts[0][1] : 0) + 1.2] });
@@ -383,6 +385,7 @@ function pick(p) {
   for (const [i, f] of (L.fallers || []).entries()) if (Math.hypot(f.x - p[0], f.y - p[1]) < P.FALLER_RADIUS) return { kind: 'fallers', i, part: 'spawn' };
   if (inBox(p, L.goal)) return { kind: 'goal', part: 'body' };
   for (const [i, h] of (L.hazards || []).entries()) if (inBox(p, h.box)) return { kind: 'hazards', i, part: 'body' };
+  for (const [i, w] of (L.winds || []).entries()) if (inBox(p, w.box)) return { kind: 'winds', i, part: 'body' };
   for (let i = L.terrain.length - 1; i >= 0; i--) {
     const o = outline(L.terrain[i]);
     if (o.length >= 3 && pointInPoly(p, o)) return { kind: 'terrain', i, part: null };
@@ -409,14 +412,14 @@ function moveTo(s, orig, p, d) {
     if (s.part === null) t[key] = orig[key].map(sh);
     else t[key][s.part] = p;
   } else if (s.kind === 'start') L.start = p;
-  else if (s.kind === 'goal' || s.kind === 'hazards') {
+  else if (s.kind === 'goal' || s.kind === 'hazards' || s.kind === 'winds') {
     const box = s.kind === 'goal' ? orig : orig.box;
     let nb;
     if (s.part === 'body') nb = [...sh([box[0], box[1]]), ...sh([box[2], box[3]])];
     else if (s.part === 0) nb = [p[0], p[1], box[2], box[3]];
     else nb = [box[0], box[1], p[0], p[1]];
     if (s.kind === 'goal') L.goal = nb;
-    else L.hazards[s.i].box = nb;
+    else L[s.kind][s.i].box = nb;
   } else if (s.kind === 'checkpoints') {
     const c = L.checkpoints[s.i];
     c.x = p[0];
@@ -452,6 +455,7 @@ function normaliseBoxes() {
   const n = (b) => [Math.min(b[0], b[2]), Math.min(b[1], b[3]), Math.max(b[0], b[2]), Math.max(b[1], b[3])];
   L.goal = n(L.goal);
   for (const h of L.hazards || []) h.box = n(h.box);
+  for (const w of L.winds || []) w.box = n(w.box);
 }
 
 function removeSelection() {
@@ -602,7 +606,7 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
   if (e.button !== 0) return;
-  if (tool === 'goal' || tool === 'thorns') {
+  if (tool === 'goal' || tool === 'thorns' || tool === 'wind') {
     draft = { kind: 'box', for: tool, a: snapPt(p), b: snapPt(p) };
     return;
   }
@@ -658,15 +662,17 @@ canvas.addEventListener('pointerup', (e) => {
   if (draft && draft.kind === 'box') {
     const { a, b } = draft;
     const tiny = Math.abs(a[0] - b[0]) < 0.1 || Math.abs(a[1] - b[1]) < 0.1;
-    const box = tiny ? (draft.for === 'goal' ? [a[0], a[1], rnd(a[0] + 0.8), rnd(a[1] + 1.05)] : [a[0], a[1], rnd(a[0] + 1), rnd(a[1] + 0.5)]) : [a[0], a[1], b[0], b[1]];
+    const std = { goal: [0.8, 1.05], thorns: [1, 0.5], wind: [4, 3] }[draft.for];
+    const box = tiny ? [a[0], a[1], rnd(a[0] + std[0]), rnd(a[1] + std[1])] : [a[0], a[1], b[0], b[1]];
     const kind = draft.for;
     draft = null;
     change(() => {
       if (kind === 'goal') L.goal = box;
+      else if (kind === 'wind') (L.winds = L.winds || []).push({ box, force: [3, 0] });
       else (L.hazards = L.hazards || []).push({ box });
       normaliseBoxes();
     }, { preview: true });
-    sel = kind === 'goal' ? { kind: 'goal', part: 'body' } : { kind: 'hazards', i: L.hazards.length - 1, part: 'body' };
+    sel = kind === 'goal' ? { kind: 'goal', part: 'body' } : kind === 'wind' ? { kind: 'winds', i: L.winds.length - 1, part: 'body' } : { kind: 'hazards', i: L.hazards.length - 1, part: 'body' };
     updatePanel();
     return;
   }
@@ -759,6 +765,13 @@ window.addEventListener('keydown', (e) => {
       const next = order[(order.indexOf(h.face || 'up') + 1) % 4];
       if (next === 'up') delete h.face;
       else h.face = next;
+    }, { preview: true });
+  }
+  if (e.code === 'KeyO' && sel && sel.kind === 'winds') {
+    // a quarter turn clockwise: right, down, left, up
+    return change(() => {
+      const w = L.winds[sel.i];
+      w.force = [w.force[1], -w.force[0]].map((v) => rnd(v) + 0);
     }, { preview: true });
   }
   if (e.code === 'KeyN') return toggle('snap');
@@ -917,6 +930,34 @@ function draw() {
     else if (f === 'down') line([x0, y0], [x1, y0]);
     else if (f === 'left') line([x0, y0], [x0, y1]);
     else line([x1, y0], [x1, y1]);
+  });
+
+  // winds: the box, arrows along the force, and the gust timing
+  (L.winds || []).forEach((w, i) => {
+    const [x0, y0, x1, y1] = w.box;
+    const on = sel && sel.kind === 'winds' && sel.i === i;
+    ctx.fillStyle = 'rgba(47,127,134,0.10)';
+    ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.strokeStyle = on ? COL.sel : COL.wind;
+    ctx.lineWidth = (on ? 2.5 : 1.5) * px;
+    if (w.gust) ctx.setLineDash([6 * px, 4 * px]);
+    ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.setLineDash([]);
+    const f = Math.hypot(w.force[0], w.force[1]) || 1;
+    const ux = w.force[0] / f;
+    const uy = w.force[1] / f;
+    const len = Math.min(0.9, 0.25 + f * 0.06);
+    ctx.lineWidth = 1.5 * px;
+    for (let x = x0 + 0.6; x < x1 - 0.3; x += 1.2) {
+      for (let y = y0 + 0.6; y < y1 - 0.3; y += 1.2) {
+        const tip = [x + ux * len, y + uy * len];
+        line([x - ux * len, y - uy * len], tip);
+        line(tip, [tip[0] - ux * 0.18 - uy * 0.12, tip[1] - uy * 0.18 + ux * 0.12]);
+        line(tip, [tip[0] - ux * 0.18 + uy * 0.12, tip[1] - uy * 0.18 - ux * 0.12]);
+      }
+    }
+    const g = w.gust;
+    label([x0, y1], `wind ${f.toFixed(1)}${g ? ` · gust ${g.on}/${g.period} s${g.phase ? ` +${g.phase}` : ''}` : ''}`, COL.wind, 2, -4);
   });
 
   // goal

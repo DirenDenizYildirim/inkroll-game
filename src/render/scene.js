@@ -2,11 +2,11 @@
 // everything that moves, interpolated between simulation frames.
 
 import { P } from '../../engine/params.js';
-import { FALLER_ACTIVE, FALLER_PENDING } from '../../engine/world.js';
+import { FALLER_ACTIVE, FALLER_PENDING, windState } from '../../engine/world.js';
 import { PAPER } from './print.js';
 import { renderPlate } from './backdrops/index.js';
 import { terrainMarks, TileCache, TILE } from './terrain.js';
-import { drawHero, drawInk, drawSeed, drawBurr, drawThread, drawDropLine, drawCheckpoint, drawGuide, drawPen, drawDashMark } from './actors.js';
+import { drawHero, drawInk, drawSeed, drawBurr, drawThread, drawDropLine, drawCheckpoint, drawGuide, drawPen, drawDashMark, drawWind } from './actors.js';
 import { Effects } from './fx.js';
 
 const R = P.BALL_RADIUS;
@@ -121,6 +121,9 @@ export class SceneRenderer {
     c.setTransform(s * dpr, 0, 0, -s * dpr, (w / 2 - cam.x * s) * dpr, (h / 2 + cam.y * s) * dpr);
     if (!run) return;
     const world = run.world;
+
+    // wind, behind everything that moves
+    (lv.winds || []).forEach((w, i) => drawWind(c, w, i, this.time, windState(w, world.frame)));
 
     // guides the player is being shown
     for (const gi of ui.guides || []) {
