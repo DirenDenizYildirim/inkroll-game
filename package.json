@@ -1,0 +1,13 @@
+{
+  "name": "inkroll-game",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A drawing-physics browser game: the hero rolls on its own, you steer it with short-lived ink and a dash",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "build": "node tools/build.mjs",
+    "serve": "python3 -m http.server 8000"
+  }
+}
