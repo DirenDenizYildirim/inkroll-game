@@ -9,8 +9,10 @@ import { HOKUSAI_A } from './hokusai-a.js';
 import { HOKUSAI_B } from './hokusai-b.js';
 import { CEZANNE_A } from './cezanne-a.js';
 import { CEZANNE_B } from './cezanne-b.js';
+import { BRUEGEL_A } from './bruegel-a.js';
+import { BRUEGEL_B } from './bruegel-b.js';
 
-export const BACKDROPS = { ...VAN_GOGH, ...VAN_GOGH_DAY, ...VAN_GOGH_NIGHT, ...HOKUSAI_A, ...HOKUSAI_B, ...CEZANNE_A, ...CEZANNE_B };
+export const BACKDROPS = { ...VAN_GOGH, ...VAN_GOGH_DAY, ...VAN_GOGH_NIGHT, ...HOKUSAI_A, ...HOKUSAI_B, ...CEZANNE_A, ...CEZANNE_B, ...BRUEGEL_A, ...BRUEGEL_B };
 
 // Paper wash over the painting: how far it is pushed back behind the playfield.
 export const WASH = 0.42;
