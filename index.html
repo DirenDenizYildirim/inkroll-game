@@ -161,6 +161,27 @@
   @keyframes stamp { from { transform: scale(2.4) rotate(-18deg); opacity: 0; } }
   .reduce-motion .ml-seal.new .seal.on, .reduce-motion .card-intro, .reduce-motion .museum-label { animation: none; }
 
+  @media (max-height: 500px) {
+    .hud-left { padding: 4px 7px; gap: 3px; top: 8px; }
+    .ink-bar { height: 9px; width: clamp(70px, 14vw, 140px); }
+    .meter-name { font-size: 0.6rem; width: 2.2rem; }
+    .dash-pip { width: 12px; height: 12px; }
+    .hud-right { top: 8px; gap: 6px; }
+    .clock { padding: 2px 7px; min-width: 4rem; }
+    .time { font-size: 1.1rem; }
+    .seeds { padding: 2px 7px; }
+    .pause-button { width: 2.1rem; }
+    .dash-button { width: 76px; height: 76px; }
+    .card-intro { top: 14vh; padding: 0.6rem 1.4rem 0.7rem; }
+    .panel, .museum-label { padding: 1rem 1.3rem; }
+  }
+  .turn-hint { display: none; }
+  @media (orientation: portrait) and (max-width: 600px) {
+    body[data-mode="play"] .turn-hint { display: block; position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+      background: var(--paper); border: 2px solid var(--key); padding: 4px 12px; font: 0.85rem var(--sans); white-space: nowrap;
+      animation: drop-in .4s ease-out, fade 1s 5s forwards; }
+    @keyframes fade { to { opacity: 0; visibility: hidden; } }
+  }
   @media (max-width: 640px) {
     .title { padding: 4vh 5vw 3vh; }
     .title-block { padding: 1rem 1.3rem 1.3rem; }
@@ -170,7 +191,7 @@
 </head>
 <body>
 <canvas id="view"></canvas>
-<div id="ui"></div>
+<div id="ui"><div class="turn-hint">Turn your phone sideways for a wider view ⟲</div></div>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

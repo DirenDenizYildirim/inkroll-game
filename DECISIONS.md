@@ -95,3 +95,68 @@ Rules for picking paintings: the artist died before 1956 and the work was publis
 before 1930, so it is public domain in the EU (life + 70) and the US. No image files are
 used, so "no third-party assets" still holds. The hero, the levels, the music and the
 compositions of play stay original.
+
+## Renderer, tools and the game shell
+
+**15. Pits print as flat, grainless black, flush with their lips.** The first renderer
+started the chasm's black 0.22 m below the lips. The gap of painting above it read as a
+low floor you could roll on. The approved proof had a solid black hole set in from the
+walls by a sliver of paper. The game now prints that: the grained ground reads as solid,
+and the flat black reads as depth.
+
+**16. Terrain prints into cached 4 m tiles at screen resolution; the painting is one
+parallax plate.** The plate is 1.45× the screen's width and 1.15× its height, and pans
+with progress through the level. Each tile is printed once per zoom level, so a frame
+costs a dozen image draws whatever the level's detail. The grain is aligned to the world,
+so it runs continuously across tile seams.
+
+**17. Dev server with validated saves; the editor edits the JSON itself.**
+`tools/serve.mjs` serves the repository on localhost. It accepts PUTs only for
+`levels/<id>.json`, which it validates, and for `solutions/<id>.json`, which it replays
+against the saved level before writing. Because the editor works on the level file's own
+JSON, the selection box can edit any object directly. There is no second model that
+could drift from the format.
+
+**18. Guides are both the hint system and the solver's script.** The pilot draws each
+guide when the ball nears its `at`, so the line a stuck player is shown (after two falls,
+or always with the setting on) is the line the recorded solution used. A teaching guide
+(`show: "always"`) crawls with carved dashes and a ghost nib that traces it, so it says
+"draw here, this way" without text. A dash guide also carves three chevrons on the
+ground.
+
+**19. Seeds reward arched bridges and dash flights, not dips.** A sagging bridge was
+tried for a seed below a pit's lip. At 2–3 m/s the ball leaves the lip on a parabola
+flatter than the sag, flies over the dip and hits the far side, losing its speed (the
+contact response removes the normal component). So seeds sit above the line a minimal
+bridge would take: under an arch, on a dash flight, or on an optional high route.
+
+**20. Par is about 1.3× the fastest known route, and never below the recorded solution.**
+The pilot's timing is perfect, so its time alone would make par a speedrun. In I.7 the
+recorded solution takes the slower high route for its seeds (20.8 s). Par is 22 s there,
+so the low route (14.4 s) earns it comfortably.
+
+**21. Working title "Roly", after the hero.** It is the woodcut proposal's pill bug (a
+roly-poly). It appears in one constant (`TITLE` in `src/game/app.js`) and in the page
+title, so the final name is a two-line change. The save key is `roly-gallery:v1`.
+
+**22. System fonts only.** The UI uses a serif stack (Iowan Old Style, Palatino, Book
+Antiqua, Georgia) and the platform's sans-serif. No font is embedded, so no font licence
+applies.
+
+**23. All sound is synthesised in WebAudio and wooden in character.** Ink laid scratches
+like a gouge in wood (band-passed noise that follows how much ink was laid that frame).
+Landings thunk, checkpoints knock like a woodblock, seeds ring a marimba up the
+pentatonic scale. The score is a small generative marimba line over a bowed bass, seeded
+per room so it is the same each visit. Audio starts on the first gesture, as browsers
+require.
+
+**24. A level's clock starts with the hero.** The title card shows for 1.4 s, or until the
+first stroke or dash, before the ball sets off. The simulation does not step during the
+card, so replays and recorded solutions are unaffected. The time counts frames, including
+time spent falling and respawning, and in relaxed mode it counts game seconds, so par
+means the same at either speed.
+
+**25. Backdrops were painted by two helper agents in parallel, under the same rules.**
+Each painting has two inks of its own (no red, no near-black), keeps its subject above
+the ground line, and renders in well under 300 ms at 1856×828. They are re-compositions
+in carved strokes, drawn from seeded random numbers.

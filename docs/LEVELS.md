@@ -84,3 +84,33 @@ solution and requires the level to finish on the recorded frame, within par. A s
 can be recorded by playing the level in the editor, or generated from the level's guides
 with `node tools/solve.mjs <id>`. A hand-recorded one is never overwritten without
 `--force`.
+
+## The editor
+
+`editor.html`, served by `npm run serve` (the dev server is what lets it save).
+
+| Key | Tool |
+|---|---|
+| V | Select: click to select, drag to move; drag a body's inside to move all of it. Double-click an edge to add a vertex; Delete removes. |
+| S | Ground: click the top edge left to right, Enter to finish. |
+| B | Block: click a closed shape's corners, Enter to finish. |
+| T / G / C | Start / goal box (drag) / checkpoint. |
+| K / H / F | Seed / thorns box (drag) / burr (click it, then click its trigger x). |
+| L | Guide: click the stroke's points; set `at`, `dash`, `show` in the selection box. |
+| N, W, Y, Q, Home | Snap (0.05 m; Alt suspends it), printed look, guide trace, in-game view frame (hold), fit. |
+| P, Shift+P | Playtest from the start / from the mouse. |
+| Ctrl+Z, Ctrl+Shift+Z, Ctrl+S, Ctrl+D | Undo, redo, save, duplicate. |
+
+The selection box shows the selected object's JSON; edit it and press Apply (or
+Ctrl+Enter). The Check panel lists every validation problem and replays the saved
+solution as you edit, so you see at once when a change breaks it. A playtest that started
+from the start and finished can be saved as `solutions/<id>.json` (`source: "recorded"`).
+"Solve from guides" records the pilot's run instead (`source: "pilot"`).
+
+## Guides, as players see them
+
+A guide with `show: "always"` is carved over the level from the start as a crawling dotted
+line, with a ghost nib tracing it in the drawing direction. Use it for teaching, once per
+idea. A `"falls"` guide appears after two falls since the last checkpoint, or always when
+the player turns on hint lines. A guide with `dash: true` also carves three chevrons on the
+ground at its `at`.
