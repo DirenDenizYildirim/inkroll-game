@@ -7,7 +7,7 @@ import { Run } from './run.js';
 
 const LEAD = 0.1; // s of look-ahead on the trigger, as the oracle's prediction
 
-export function pilot(level, { maxFrames = 60 * 300, onFrame = null } = {}) {
+export function pilot(level, { maxFrames = 60 * 300, onFrame = null, until = null } = {}) {
   const run = new Run(level);
   const guides = level.guides.map((g, i) => ({ ...g, i })).sort((a, b) => a.at - b.at);
   const fired = new Set();
@@ -53,6 +53,7 @@ export function pilot(level, { maxFrames = 60 * 300, onFrame = null } = {}) {
     }
     if (onFrame) onFrame(run);
     run.events.length = 0;
+    if (until && until(run)) break;
   }
   return run;
 }

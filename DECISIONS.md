@@ -130,12 +130,12 @@ flatter than the sag, flies over the dip and hits the far side, losing its speed
 contact response removes the normal component). So seeds sit above the line a minimal
 bridge would take: under an arch, on a dash flight, or on an optional high route.
 
-**20. Par is about 1.3× the fastest known route, and never below the recorded solution.**
+**20. Par is about 1.3× the fastest known route, and never below the recorded solution.** (Superseded by 27: now 1.15×.)
 The pilot's timing is perfect, so its time alone would make par a speedrun. In I.7 the
 recorded solution takes the slower high route for its seeds (20.8 s). Par is 22 s there,
 so the low route (14.4 s) earns it comfortably.
 
-**21. Working title "Roly", after the hero.** It is the woodcut proposal's pill bug (a
+**21. Working title "Roly", after the hero.** (Final name: see 26.) It is the woodcut proposal's pill bug (a
 roly-poly). It appears in one constant (`TITLE` in `src/game/app.js`) and in the page
 title, so the final name is a two-line change. The save key is `roly-gallery:v1`.
 
@@ -160,3 +160,27 @@ means the same at either speed.
 Each painting has two inks of its own (no red, no near-black), keeps its subject above
 the ground line, and renders in well under 300 ms at 1856×828. They are re-compositions
 in carved strokes, drawn from seeded random numbers.
+
+**26. The game is called "Roly: Artist's Proof".** Chosen at the slice review. An
+artist's proof is a printmaker's trial impression, pulled before the edition; the game's
+levels are prints, each finished by the player's red line. The save key stays
+`roly-gallery:v1`, so progress made under the working title carries over.
+
+**27. World 1 was made harder after the first playtest.** The slice was "a bit easy".
+Short pits were widened, the always-on hint lines kept only for the two first lessons
+(the first bridge, the first dash), the hint threshold raised from two falls to three,
+a checkpoint removed from each of I.4–I.7, the ink tank cut to 8 m where pits are many
+rather than wide, and par tightened to 1.15× the recorded solution (rounded up to the
+half second), so "under par" asks for a clean, confident run. Later worlds start from
+this baseline. Details in docs/WORLD1.md.
+
+**28. Two difficulty probes, neither a judge.** `tools/difficulty.mjs` reports, per guide,
+the window of time in which its stroke still works, the least ink left during the run,
+and the longest stretch between checkpoints. `tools/sloppy.mjs` replays each level 24
+times as a clumsy hand would (late, at pen speed, with broad errors in the stroke, and a
+dash when stalled) and names where it falls most. A first version jittered every point
+of a stroke and failed everywhere, because no one draws jagged lines (the brush smooths
+tremor). The second is still not calibrated against people: it found the old and new
+World 1 equally hard, when a person did not. So the probes find fiddly spots (a ramp in
+I.7 that worked on 10 cm of timing was rebuilt because of them) and compare levels, and
+the playtests set the bar.

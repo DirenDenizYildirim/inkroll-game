@@ -1,4 +1,4 @@
-# Roly — a pill bug in the gallery (working title)
+# Roly: Artist's Proof
 
 A drawing-physics browser game. Roly, a pill bug curled into a ball, rolls on its own
 through a gallery of woodcuts. You cannot steer it: you lay short-lived lines of red ink
@@ -37,6 +37,8 @@ npm test             # node >= 18, no install step; engine, levels, solutions, s
 npm run build        # -> dist/game.html
 npm run serve        # dev server on :8000 (also saves from the editor)
 node tools/solve.mjs w1-3        # replay a level's guides, record solutions/w1-3.json
+node tools/difficulty.mjs --all  # per guide: time window to draw it; least ink; checkpoint stretches
+node tools/sloppy.mjs --all      # 24 clumsy-hand runs per level: clean rate and where it falls
 node tools/shoot.mjs <url> out.png --size 1280x720   # Playwright screenshot
 ```
 

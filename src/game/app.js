@@ -17,8 +17,11 @@ import { Sound } from './audio.js';
 import { Campaign } from './campaign.js';
 import { h, fmtTime, seal, thumbnail, keyName } from './ui.js';
 
-export const TITLE = 'Roly'; // working title, see DECISIONS
-export const SUBTITLE = 'A pill bug in the gallery';
+// The name is "Roly: Artist's Proof" (DECISIONS 26): the logo sets "Roly" large and
+// "Artist's Proof" under it, as a printmaker pencils A/P under a trial print.
+export const TITLE = 'Roly';
+export const SUBTITLE = "Artist's Proof";
+export const NAME = `${TITLE}: ${SUBTITLE}`;
 const READY_S = 1.4; // the level's title card, before the hero sets off
 const LABEL_DELAY_S = 1.1; // from touching the goal to the label
 
@@ -87,7 +90,7 @@ class Session {
     const falls = run.fallsAt.get(w.cp) || 0;
     const guides = [];
     this.level.guides.forEach((g, i) => {
-      if (g.show === 'always' || (g.show === 'falls' && (hints || falls >= 2))) guides.push(i);
+      if (g.show === 'always' || (g.show === 'falls' && (hints || falls >= 3))) guides.push(i);
     });
     app.scene.draw(run, alpha, app.cam, { dt, pen: this.pen, guides });
     if (run.finished && this.finishedAt === null) this.finishedAt = 0;
@@ -521,7 +524,7 @@ export class App {
         range('music', 'Music'),
         h('h3', {}, 'Play'),
         check('relaxed', 'Relaxed speed', 'Everything runs at 75 %. Times still count in game seconds.'),
-        check('hints', 'Always show hint lines', 'Otherwise a hint appears after two falls in a row.'),
+        check('hints', 'Always show hint lines', 'Otherwise a hint appears after three falls in a row.'),
         check('reduceMotion', 'Fewer effects', 'No wood chips or bursts.'),
         h('h3', {}, 'Keys'),
         keyRow('dash', 'Dash'),
@@ -542,8 +545,9 @@ export class App {
   showAbout() {
     const el = h('div', { class: 'screen overlay' },
       h('div', { class: 'panel about' },
-        h('h2', {}, TITLE),
+        h('h2', {}, NAME),
         h('p', {}, 'A pill bug rolls through a gallery of woodcuts. You cannot steer it: you can only lay short-lived lines of red ink in its way, and give it a push.'),
+        h('p', {}, 'An artist’s proof is the trial print a printmaker pulls before the edition. Here every print waits for one last block, the red one, and you carve it.'),
         h('p', {}, 'Every picture, sound and level is made in code for this game. The backdrops are woodcut re-compositions after paintings in the public domain; Room I is after Vincent van Gogh (1853–1890).'),
         h('p', {}, 'The rolling physics is a port of the inkroll research environment, kept identical to it and checked by its tests.'),
         h('nav', { class: 'menu' }, this.btn('Back', () => this.showTitle(), 'primary back'))));
