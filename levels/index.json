@@ -1,3 +1,12 @@
 {
-  "worlds": []
+  "worlds": [
+    {
+      "id": "w1",
+      "room": "Room I",
+      "artist": "Vincent van Gogh",
+      "theme": "Bridges",
+      "levels": ["w1-1", "w1-2", "w1-3", "w1-4", "w1-5", "w1-6", "w1-7"]
+    }
+  ],
+  "bonus": []
 }
