@@ -76,9 +76,14 @@ export class World {
         state: FALLER_PENDING, contact: false,
       }));
     } else {
+      // Burrs ahead of the checkpoint's line hang again.  Those dropped before it are
+      // cleared: on a long slope they keep rolling, and one that came to rest on the
+      // checkpoint would kill every respawn there.
       for (const f of this.fallers) {
         if (f.trigger_x > c.at) {
           Object.assign(f, { x: f.sx, y: f.sy, vx: 0, vy: 0, px: f.sx, py: f.sy, state: FALLER_PENDING });
+        } else if (f.state === FALLER_ACTIVE) {
+          f.state = FALLER_DONE;
         }
       }
     }

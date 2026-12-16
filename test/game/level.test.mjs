@@ -221,7 +221,7 @@ test('a burr drops when the hero passes its trigger, rests on ink, and falls whe
   assert.ok(Math.abs(burr.y - (1 + P.FALLER_RADIUS)) < 0.01, 'on the ground once the ink faded');
 });
 
-test('a respawn re-hangs burrs dropped after the checkpoint; a burr may not drop before a checkpoint it hangs past', () => {
+test('a respawn re-hangs burrs dropped after the checkpoint and clears those dropped before; a burr may not drop before a checkpoint it hangs past', () => {
   const L = sample({
     terrain: [{ surface: [[0, 1], [40, 1]] }], hazards: [], start: [0.5, 1], goal: [38, 0.8, 39, 2.4],
     checkpoints: [{ x: 5, y: 1 }],
@@ -235,7 +235,7 @@ test('a respawn re-hangs burrs dropped after the checkpoint; a burr may not drop
   run.world.reset(1);
   assert.equal(late.state, 0, 'the burr past the checkpoint hangs again');
   assert.deepEqual([late.x, late.y], [9, 4]);
-  assert.equal(early.state, 1, 'the one behind it stays where it fell');
+  assert.equal(early.state, 2, 'the one behind it is cleared, so it cannot roll onto the checkpoint');
   const bad = validateLevel(sample({ checkpoints: [{ x: 5, y: 1 }], fallers: [{ trigger: 4, x: 8, y: 4 }] }));
   assert.ok(bad.some((p) => /fallers\[0\] drops before checkpoints\[0\]/.test(p)), 'refused');
   assert.deepEqual(validateLevel(sample({ checkpoints: [{ x: 5, y: 1, at: 3 }], fallers: [{ trigger: 4, x: 8, y: 4 }] })), [], 'fine once the line is before the trigger');
