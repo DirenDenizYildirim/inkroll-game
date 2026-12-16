@@ -64,6 +64,15 @@ export function validateLevel(L) {
     if (h && h.face !== undefined) need(FACES.includes(h.face), `hazards[${i}].face: ${FACES.join(', ')}`);
   }
   for (const [i, f] of (L.fallers || []).entries()) need(f && isNum(f.trigger) && isNum(f.x) && isNum(f.y), `fallers[${i}] needs trigger, x and y`);
+  // A respawn re-hangs only the burrs triggered after the checkpoint's line; one dropped
+  // before it stays where it fell.  So a burr dropped before a checkpoint must hang before
+  // it too, or a fall on it would respawn the hero behind a burr still lying in the road.
+  for (const [i, f] of (L.fallers || []).entries()) {
+    for (const [j, c] of (L.checkpoints || []).entries()) {
+      need(f.trigger > (c.at ?? c.x) || f.x < c.x,
+        `fallers[${i}] drops before checkpoints[${j}] but hangs after it: move its trigger past the checkpoint`);
+    }
+  }
   for (const [i, g] of (L.pickups || []).entries()) need(g && isNum(g.x) && isNum(g.y), `pickups[${i}] needs x and y`);
   for (const [i, g] of (L.guides || []).entries()) {
     need(g && (Array.isArray(g.pts) || g.dash), `guides[${i}] needs pts or dash`);

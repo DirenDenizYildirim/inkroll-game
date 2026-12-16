@@ -201,3 +201,42 @@ test('a stroke started just above the ground starts on it; nothing else moves', 
   run.input(['d', 2, 1.05]);
   assert.deepEqual(run.inputs[0].slice(1), ['d', 2, 1.05]);
 });
+
+test('a burr drops when the hero passes its trigger, rests on ink, and falls when the ink fades', () => {
+  const L = sample({
+    terrain: [{ surface: [[0, 1], [40, 1]] }], hazards: [], checkpoints: [], start: [0.5, 1], goal: [38, 0.8, 39, 2.4],
+    fallers: [{ trigger: 2, x: 6, y: 4.2 }],
+  });
+  const run = new Run(compileLevel(L));
+  const burr = run.world.fallers[0];
+  run.input(['d', 5, 2.2]);
+  run.input(['m', 7, 2.2]);
+  run.input(['u']);
+  while (run.world.ball.x < 2 && run.frame < 600) run.step();
+  run.step();
+  assert.equal(burr.state, 1, 'dropped once the hero passed the trigger');
+  for (let f = 0; f < 60; f++) run.step();
+  assert.ok(Math.abs(burr.y - (2.2 + P.FALLER_RADIUS)) < 0.01 && Math.abs(burr.x - 6) < 1e-9, 'resting on the umbrella');
+  for (let f = 0; f < 60 * 3; f++) run.step();
+  assert.ok(Math.abs(burr.y - (1 + P.FALLER_RADIUS)) < 0.01, 'on the ground once the ink faded');
+});
+
+test('a respawn re-hangs burrs dropped after the checkpoint; a burr may not drop before a checkpoint it hangs past', () => {
+  const L = sample({
+    terrain: [{ surface: [[0, 1], [40, 1]] }], hazards: [], start: [0.5, 1], goal: [38, 0.8, 39, 2.4],
+    checkpoints: [{ x: 5, y: 1 }],
+    fallers: [{ trigger: 1, x: 0.2, y: 4 }, { trigger: 6, x: 9, y: 4 }], // the first drops behind the hero
+  });
+  const run = new Run(compileLevel(L));
+  const [early, late] = run.world.fallers;
+  while (run.world.ball.x < 7 && run.frame < 900) run.step();
+  for (let f = 0; f < 60; f++) run.step();
+  assert.ok(early.state === 1 && late.state === 1, 'both dropped');
+  run.world.reset(1);
+  assert.equal(late.state, 0, 'the burr past the checkpoint hangs again');
+  assert.deepEqual([late.x, late.y], [9, 4]);
+  assert.equal(early.state, 1, 'the one behind it stays where it fell');
+  const bad = validateLevel(sample({ checkpoints: [{ x: 5, y: 1 }], fallers: [{ trigger: 4, x: 8, y: 4 }] }));
+  assert.ok(bad.some((p) => /fallers\[0\] drops before checkpoints\[0\]/.test(p)), 'refused');
+  assert.deepEqual(validateLevel(sample({ checkpoints: [{ x: 5, y: 1, at: 3 }], fallers: [{ trigger: 4, x: 8, y: 4 }] })), [], 'fine once the line is before the trigger');
+});
