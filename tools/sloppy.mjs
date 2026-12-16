@@ -64,6 +64,9 @@ export function sloppy(level, seed, { maxFrames = 60 * 120, onDeath = null } = {
   let dashAt = -1;
   let stalled = 0;
   let here = null;
+  let best = -Infinity; // furthest x this life, and when it was reached
+  let bestAt = 0;
+  const headwind = (level.winds || []).some((w) => w.ax < 0);
   while (!run.finished && run.frame < maxFrames) {
     const b = run.world.ball;
     if (run.status === 'play') {
@@ -93,6 +96,10 @@ export function sloppy(level, seed, { maxFrames = 60 * 120, onDeath = null } = {
         if (g.dash) dashAt = f + Math.round(r() * 0.15 * 60);
       }
     }
+    // blown back past a dash mark by a headwind: a person dashes there again
+    if (headwind && run.status === 'play' && b.vx < 0) {
+      for (const g of guides) if (g.dash && !g.back && fired.has(g.i) && b.x < g.at - 1) fired.delete(g.i);
+    }
     while (queue.length && queue[0][0] <= run.frame) run.input(queue.shift()[1]);
     if (dashAt >= 0 && run.frame >= dashAt && run.status === 'play') {
       run.input(['dash']);
@@ -115,11 +122,22 @@ export function sloppy(level, seed, { maxFrames = 60 * 120, onDeath = null } = {
       }
       here = { x: b.x, y: b.y };
     }
+    // rocking back and forth for 8 s without getting further (a wind it cannot beat): the same
+    if (run.status === 'play' && b.x > best + 0.5) {
+      best = b.x;
+      bestAt = run.frame;
+    } else if (run.status === 'play' && run.frame - bestAt > 8 * 60) {
+      run.stuck = (run.stuck || 0) + 1;
+      run.input(['back']);
+      bestAt = run.frame;
+    }
     run.step();
     for (const ev of run.events) {
       if (ev.type === 'checkpoint') reached[ev.i] = run.frame;
       if (ev.type === 'death' && onDeath) onDeath(run.world.ball.x, run);
       if (ev.type === 'respawn') {
+        best = -Infinity;
+        bestAt = run.frame;
         // as the pilot does, the strokes used since this checkpoint come back; and a person
         // redraws whatever still lies ahead of the hero (not on a switchback, where "ahead"
         // is not to the right)
