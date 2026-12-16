@@ -4,8 +4,33 @@
       "id": "w1",
       "room": "Room I",
       "artist": "Vincent van Gogh",
+      "years": "1853–1890",
       "theme": "Bridges",
-      "levels": ["w1-1", "w1-2", "w1-3", "w1-4", "w1-5", "w1-6", "w1-7"]
+      "levels": [
+        "w1-1",
+        "w1-2",
+        "w1-3",
+        "w1-4",
+        "w1-5",
+        "w1-6",
+        "w1-7"
+      ]
+    },
+    {
+      "id": "w2",
+      "room": "Room II",
+      "artist": "Katsushika Hokusai",
+      "years": "1760–1849",
+      "theme": "Brakes",
+      "levels": [
+        "w2-1",
+        "w2-2",
+        "w2-3",
+        "w2-4",
+        "w2-5",
+        "w2-6",
+        "w2-7"
+      ]
     }
   ],
   "bonus": []
