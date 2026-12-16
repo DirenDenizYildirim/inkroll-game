@@ -34,6 +34,12 @@ export class World {
     this.level = level;
     this.agent = agent;
     this.static = [...level.segments, ...(agent ? [] : level.faces)];
+    // Per-level ink rules (game levels only; benchmark levels have no params, so these
+    // are the EnvParams defaults).
+    const pp = level.params || {};
+    this.inkMax = pp.inkMax ?? P.INK_MAX;
+    this.inkRefill = pp.inkRefill ?? P.INK_REFILL_RATE;
+    this.lifeFrames = pp.inkLife ? Math.ceil(pp.inkLife * P.PHYSICS_HZ - 1e-9) : LIFETIME_FRAMES;
     this.col = new Colliders(256);
     this.cp = 0;
     this.deaths = 0;
@@ -51,7 +57,7 @@ export class World {
     this.prevBall = { x: this.ball.x, y: this.ball.y };
     this.inContact = true;
     this.sinceContact = 0;
-    this.ink = P.INK_MAX;
+    this.ink = this.inkMax;
     this.dashCooldown = 0;
     this.dashActive = 0;
     this.dashBuffer = 0;
@@ -299,10 +305,13 @@ export class World {
       }
     }
 
-    // colliders: level segments (+ scenery faces), then live ink with polyline adjacency
+    // colliders: level segments (+ scenery faces), then live ink with polyline adjacency.
+    // A static segment may carry polyline links as [.., prev, next] (indices into the
+    // static list, which are also its collider indices): authored terrain outlines use
+    // the same joint rule as drawn strokes.  Benchmark segments have none.
     const col = this.col;
     col.clear();
-    for (const s of this.static) col.add(s[0], s[1], s[2], s[3]);
+    for (const s of this.static) col.add(s[0], s[1], s[2], s[3], s.length > 4 ? s[4] : -1, s.length > 5 ? s[5] : -1);
     const segs = this.segs;
     for (const s of segs) s.idx = col.add(s.ax, s.ay, s.bx, s.by);
     for (const s of segs) {
@@ -372,7 +381,7 @@ export class World {
     this.frame++;
     let expired = false;
     for (const s of segs) {
-      if (this.frame - s.born >= LIFETIME_FRAMES) {
+      if (this.frame - s.born >= this.lifeFrames) {
         this._removeSeg(s);
         expired = true;
       }
@@ -382,7 +391,7 @@ export class World {
       for (const s of segs) if (s.dead) this.emit('melt', { seg: s });
       this.segs = live;
     }
-    this.ink = Math.min(P.INK_MAX, this.ink + P.INK_REFILL_RATE * FRAME_DT);
+    this.ink = Math.min(this.inkMax, this.ink + this.inkRefill * FRAME_DT);
     this.dashCooldown = Math.max(0, this.dashCooldown - FRAME_DT);
     this.dashActive = Math.max(0, this.dashActive - FRAME_DT);
     this.dashBuffer = Math.max(0, this.dashBuffer - FRAME_DT);

@@ -70,3 +70,28 @@ frame. Ink ageing is visible, so a fading bridge can be read.
 collectibles), rainbow ink and a pink round hero with cheeks. None of the proposals uses
 any of them. Each one's hero is a creature that is round for its own reason: a snail
 shell, a paper lantern, a curled pill bug.
+
+## Engine hooks for game levels
+
+**12. Authored terrain outlines are linked polylines.** A static segment may carry
+`[ax, ay, bx, by, prev, next]`. `world.js` passes the links to the collider set, so terrain
+uses the joint-duplicate rule that drawn strokes already use (inkroll DECISIONS 100/109).
+Without links, every vertex of a curved hill doubles the contact at the joint.
+`test/engine/hooks.test.mjs` checks both sides: a ball rolls over a 57-joint convex hill
+with under 2 mm of hop, and unlinked segments behave bit-for-bit as before (the benchmark
+path). The contact model itself is unchanged; this only feeds it the adjacency it already
+supports.
+
+**13. Ink supply, refill rate and line lifetime can be set per level.** They come from
+`level.params` (`inkMax`, `inkRefill`, `inkLife`) and default to the benchmark's values,
+so a level without `params` plays exactly as before. `P` stays frozen.
+
+**14. World 1 is a Van Gogh room; backdrops are homages to public-domain paintings.**
+Chosen with the woodcut direction (C). Each level's backdrop re-composes a painting's
+big shapes in carved strokes, drawn in code from two blocks of its own (blue and chrome
+yellow for Van Gogh). A paper wash then pushes it behind the playfield. Key black stays
+reserved for the playfield (ground, hazards, hero), red for the player's ink.
+Rules for picking paintings: the artist died before 1956 and the work was published
+before 1930, so it is public domain in the EU (life + 70) and the US. No image files are
+used, so "no third-party assets" still holds. The hero, the levels, the music and the
+compositions of play stay original.
