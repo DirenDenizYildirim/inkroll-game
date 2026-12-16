@@ -399,7 +399,7 @@ export class World {
     // d. progress, checkpoints, outcome
     this.maxX = Math.max(this.maxX, b.x);
     const next = lv.checkpoints[this.cp + 1];
-    if (!this.agent && next && b.x >= next.at && !dead) {
+    if (!this.agent && next && b.x >= next.at && (next.below == null || b.y <= next.below) && !dead) {
       this.cp += 1;
       this.emit('checkpoint', { i: this.cp });
     }

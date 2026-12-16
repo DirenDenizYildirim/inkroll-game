@@ -133,3 +133,25 @@ test('thorns face up by default and can face down or sideways; a ceiling bed kil
   }
   assert.equal(cause, 'hazard');
 });
+
+test('a checkpoint with `below` waits until the ball is also low enough; checkpoints keep file order', () => {
+  // a ledge at y=2 over a floor at y=0: the ball rolls off the ledge's end and drops
+  const L = sample({
+    terrain: [{ pts: [[-1, 1.6], [4, 1.6], [4, 2], [-1, 2]] }, { surface: [[-1, 0], [20, -0.2]] }],
+    hazards: [],
+    start: [0.5, 2],
+    checkpoints: [{ x: 3, y: 0, below: 1 }, { x: 1, y: 0, at: 6 }],
+  });
+  const lv = compileLevel(L);
+  assert.deepEqual(lv.checkpoints.map((c) => c.at), [-Infinity, 3, 6]);
+  const run = new Run(lv);
+  run.input(['dash']);
+  let firstAt = null;
+  while (run.frame < 60 * 4 && run.world.cp < 1) {
+    run.step();
+    run.events.length = 0;
+    if (run.world.cp === 1) firstAt = { x: run.world.ball.x, y: run.world.ball.y };
+  }
+  assert.ok(firstAt, 'checkpoint 1 was reached');
+  assert.ok(firstAt.y <= 1 && firstAt.x > 4, `held back until below y=1 (got ${firstAt.x.toFixed(2)}, ${firstAt.y.toFixed(2)})`);
+});

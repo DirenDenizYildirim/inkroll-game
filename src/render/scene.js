@@ -127,7 +127,7 @@ export class SceneRenderer {
       const g = lv.guides[gi];
       if (g && g.pts) drawGuide(c, g.pts, 0.8, this.time);
       if (g && g.dash) {
-        const gy = groundBelow(lv, g.at, 50);
+        const gy = groundBelow(lv, g.at, g.below ?? 50);
         if (gy !== null) drawDashMark(c, g.at, gy + 0.42, 0.75, this.time);
       }
     }

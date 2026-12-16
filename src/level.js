@@ -54,6 +54,10 @@ export function validateLevel(L) {
     }
   }
   for (const [i, c] of (L.checkpoints || []).entries()) need(c && isNum(c.x) && isNum(c.y), `checkpoints[${i}] needs x and y`);
+  for (const [i, c] of (L.checkpoints || []).entries()) {
+    if (c && c.at !== undefined) need(isNum(c.at), `checkpoints[${i}].at must be a number`);
+    if (c && c.below !== undefined) need(isNum(c.below), `checkpoints[${i}].below must be a number`);
+  }
   for (const [i, h] of (L.hazards || []).entries()) {
     need(h && isBox(h.box), `hazards[${i}].box must be [x0, y0, x1, y1]`);
     if (h && h.face !== undefined) need(FACES.includes(h.face), `hazards[${i}].face: ${FACES.join(', ')}`);
@@ -65,6 +69,8 @@ export function validateLevel(L) {
     if (g && g.pts) need(g.pts.length >= 2 && g.pts.every(isPt), `guides[${i}].pts needs 2+ points`);
     if (g && g.at !== undefined) need(isNum(g.at), `guides[${i}].at must be a number`);
     if (g && g.show !== undefined) need(['always', 'falls', 'never'].includes(g.show), `guides[${i}].show: always, falls or never`);
+    if (g && g.below !== undefined) need(isNum(g.below), `guides[${i}].below must be a number`);
+    if (g && g.back !== undefined) need(typeof g.back === 'boolean', `guides[${i}].back must be true or false`);
   }
   if (L.killY !== undefined) need(isNum(L.killY), 'killY must be a number');
   if (L.backdrop !== undefined) need(typeof L.backdrop === 'string', 'backdrop must be a string');
@@ -110,7 +116,9 @@ export function compileLevel(L) {
   }
 
   const checkpoints = [{ x: L.start[0], y: L.start[1], at: -Infinity }].concat(
-    (L.checkpoints || []).map((c) => ({ x: c.x, y: c.y, at: c.at ?? c.x })).sort((a, b) => a.at - b.at),
+    // In the order the ball reaches them (the file's order): a switchback passes every x
+    // more than once, so `below` can hold a checkpoint back until the ball is low enough.
+    (L.checkpoints || []).map((c) => ({ x: c.x, y: c.y, at: c.at ?? c.x, below: c.below ?? null })),
   );
 
   let x0 = Infinity;
@@ -136,7 +144,7 @@ export function compileLevel(L) {
     hazards: (L.hazards || []).map((h) => ({ lo: [h.box[0], h.box[1]], hi: [h.box[2], h.box[3]], kind: h.kind || 'thorns', face: h.face || 'up' })),
     fallers: (L.fallers || []).map((f) => ({ trigger_x: f.trigger, spawn: [f.x, f.y], prim: -1 })),
     pickups: (L.pickups || []).map((g) => ({ x: g.x, y: g.y })),
-    guides: (L.guides || []).map((g) => ({ at: g.at ?? (g.pts ? g.pts[0][0] - 1.5 : 0), pts: g.pts || null, dash: !!g.dash, show: g.show || 'falls' })),
+    guides: (L.guides || []).map((g) => ({ at: g.at ?? (g.pts ? g.pts[0][0] - 1.5 : 0), pts: g.pts || null, dash: !!g.dash, show: g.show || 'falls', below: g.below ?? null, back: !!g.back })),
     goal: [...L.goal],
     killY,
     bottom,

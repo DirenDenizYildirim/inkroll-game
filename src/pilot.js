@@ -9,8 +9,9 @@ const LEAD = 0.1; // s of look-ahead on the trigger, as the oracle's prediction
 
 export function pilot(level, { maxFrames = 60 * 300, onFrame = null, until = null } = {}) {
   const run = new Run(level);
-  const guides = level.guides.map((g, i) => ({ ...g, i })).sort((a, b) => a.at - b.at);
-  const fired = new Set();
+  const guides = level.guides.map((g, i) => ({ ...g, i })); // in file order: the order the ball meets them
+  const fired = new Map(); // guide index -> frame it fired
+  const reached = [0]; // checkpoint index -> frame it was reached
   let dashWanted = -1;
   let dashTries = 0;
   while (!run.finished && run.frame < maxFrames) {
@@ -19,8 +20,9 @@ export function pilot(level, { maxFrames = 60 * 300, onFrame = null, until = nul
       const b = w.ball;
       const xPred = b.x + b.vx * LEAD;
       for (const g of guides) {
-        if (fired.has(g.i) || g.at > xPred) continue;
-        fired.add(g.i);
+        if (fired.has(g.i) || (g.back ? g.at < xPred : g.at > xPred)) continue;
+        if (g.below !== null && g.below !== undefined && b.y > g.below) continue;
+        fired.set(g.i, run.frame);
         if (g.pts) {
           run.input(['d', ...g.pts[0]]);
           for (let k = 1; k < g.pts.length; k++) {
@@ -44,10 +46,15 @@ export function pilot(level, { maxFrames = 60 * 300, onFrame = null, until = nul
     run.step();
     for (const ev of run.events) {
       if (ev.type === 'dash') dashWanted = -1;
+      if (ev.type === 'checkpoint') reached[ev.i] = run.frame;
       if (ev.type === 'respawn') {
-        // try again from the checkpoint: re-arm the guides ahead of it
-        const at = level.checkpoints[ev.cp].at;
-        for (const g of guides) if (g.at >= at) fired.delete(g.i);
+        // try again from the checkpoint: re-arm the guides used since it, and (unless
+        // it is a switchback checkpoint, held back by `below`) every guide ahead of it
+        const cp = level.checkpoints[ev.cp];
+        const since = reached[ev.cp] ?? 0;
+        for (const g of guides) {
+          if (fired.get(g.i) >= since || (cp.below == null && g.at >= cp.at)) fired.delete(g.i);
+        }
         dashWanted = -1;
       }
     }
