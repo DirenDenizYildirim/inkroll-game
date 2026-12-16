@@ -58,15 +58,17 @@ class Blocks {
     c.restore();
   }
 
-  print(main) {
+  print(main, paper = true) {
     main.save();
-    main.fillStyle = PAPER;
-    main.fillRect(0, 0, this.W, this.H);
-    // paper fibre
     const r = rng(this.seed);
-    for (let i = 0; i < (this.W * this.H) / 90; i++) {
-      main.fillStyle = r() < 0.5 ? 'rgba(120,95,60,0.06)' : 'rgba(255,255,255,0.25)';
-      main.fillRect(r() * this.W, r() * this.H, 1 + r() * 2, 1);
+    if (paper) {
+      main.fillStyle = PAPER;
+      main.fillRect(0, 0, this.W, this.H);
+      // paper fibre
+      for (let i = 0; i < (this.W * this.H) / 90; i++) {
+        main.fillStyle = r() < 0.5 ? 'rgba(120,95,60,0.06)' : 'rgba(255,255,255,0.25)';
+        main.fillRect(r() * this.W, r() * this.H, 1 + r() * 2, 1);
+      }
     }
     let k = 0;
     for (const name of ['slate', 'black', 'red']) {
@@ -387,7 +389,23 @@ export async function renderScene(ctx, cam, S, dpr) {
   const X = cam.x;
   const Y = cam.y;
   const B = new Blocks(W, H, dpr, 41);
-
+  const bg = new URLSearchParams(location.search).get('bg');
+  if (bg) {
+    // a painting homage behind the playfield (src/render/backdrops)
+    const { VAN_GOGH } = await import('../src/render/backdrops/vangogh.js');
+    const { Press } = await import('../src/render/print.js');
+    const bd = VAN_GOGH[bg];
+    const P = new Press(W, H, { scale: dpr, seed: 5, inks: bd.inks });
+    bd.draw(P, W, H, { horizon: Y(0.2) / H });
+    P.print(ctx);
+    // push the painting back behind the playfield with a wash of paper
+    ctx.fillStyle = 'rgba(238,227,204,0.42)';
+    ctx.fillRect(0, 0, W, H);
+    // the playfield's pit is a hole in the ground: dark, whatever hangs behind it
+    ctx.fillStyle = '#1C1814';
+    ctx.fillRect(X(S.pit.x0), Y(-0.2), (S.pit.x1 - S.pit.x0) * s, (-0.2 - (S.hazards[0].box[3] + 0.25)) * s);
+  }
+  if (!bg) {
   // sky: carved horizontal lines thickening toward the top, and a ringed sun
   B.ink('black', (c) => {
     const r = rng(2);
@@ -463,6 +481,7 @@ export async function renderScene(ctx, cam, S, dpr) {
     c.fillRect(X(S.pit.x0), Y(-0.15), (S.pit.x1 - S.pit.x0) * s, H);
   });
 
+  }
   // pit: the block is carved away, leaving cream; thorns stand in it
   // ground: black key block with a carved highlight under the rolling edge, and strata
   for (const p of S.terrain) {
@@ -708,7 +727,7 @@ export async function renderScene(ctx, cam, S, dpr) {
     for (let k = 1; k < 10; k++) c.fillRect(62 + k * 19, 32, 1.5, 5);
   });
   seed(B, W - 80, 82, 9, false);
-  B.print(ctx);
+  B.print(ctx, !bg);
 }
 
 export async function renderSheet(ctx, W, H, dpr) {
