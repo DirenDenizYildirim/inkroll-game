@@ -31,6 +31,22 @@
         "w2-6",
         "w2-7"
       ]
+    },
+    {
+      "id": "w3",
+      "room": "Room III",
+      "artist": "Paul Cézanne",
+      "years": "1839–1906",
+      "theme": "Steps",
+      "levels": [
+        "w3-1",
+        "w3-2",
+        "w3-3",
+        "w3-4",
+        "w3-5",
+        "w3-6",
+        "w3-7"
+      ]
     }
   ],
   "bonus": []
