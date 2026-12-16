@@ -27,8 +27,8 @@ export function drawDev(ctx, cam, world, alpha, { inkMax = P.INK_MAX } = {}) {
   ctx.fillStyle = '#b9b9b9';
   ctx.strokeStyle = '#555';
   ctx.lineWidth = 1;
-  for (const t of lv.source.terrain) {
-    path(t.pts, true);
+  for (const b of lv.bodies) {
+    path(b.pts, true);
     ctx.fill();
     ctx.stroke();
   }

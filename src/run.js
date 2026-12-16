@@ -1,22 +1,32 @@
-// One attempt at a level: the World plus the bits of game flow that must be deterministic
-// for replays -- the respawn delay and hold after a fall, counted in simulation frames
-// rather than wall-clock seconds, and the clock the par time is measured against (which
-// keeps running through falls).
+// One attempt at a level: the World plus the game flow that must be deterministic for
+// replays -- the respawn delay and hold after a fall, counted in simulation frames; the
+// clock the par time is measured against (it keeps running through falls); pickups; and
+// a record of every input, stamped with the frame it was applied before.
+//
+// Inputs are rounded to the millimetre *before* they reach the World, so a live run and
+// the replay of its recording are the same run, bit for bit.
 
 import { FEEL, P } from '../engine/params.js';
 import { World } from '../engine/world.js';
 
 export const DEAD_FRAMES = Math.round(FEEL.RESPAWN_DELAY * P.PHYSICS_HZ);
 export const HOLD_FRAMES = Math.round(FEEL.RESPAWN_HOLD * P.PHYSICS_HZ);
+export const PICKUP_RADIUS = 0.2;
+
+const mm = (v) => Math.round(v * 1000) / 1000;
 
 export class Run {
-  constructor(level) {
+  constructor(level, { cp = 0 } = {}) {
     this.level = level;
     this.world = new World(level);
+    if (cp) this.world.reset(cp);
     this.frame = 0; // run clock, frames, including time spent dead or held
     this.dead = 0; // frames left before respawn
     this.hold = 0; // frames left before the ball moves again after a respawn
     this.falls = 0;
+    this.fallsAt = new Map(); // checkpoint index -> falls since it
+    this.got = level.pickups.map(() => false);
+    this.inputs = [];
     this.events = [];
   }
 
@@ -33,20 +43,20 @@ export class Run {
     return this.world.status === 'won';
   }
 
-  penDown(x, y) {
-    this.world.penDown(x, y);
+  get pickupCount() {
+    return this.got.filter(Boolean).length;
   }
 
-  penMove(x, y) {
-    this.world.penMove(x, y);
-  }
-
-  penUp() {
-    this.world.penUp();
-  }
-
-  dash() {
-    this.world.requestDash();
+  // ev: ['d', x, y] pen down | ['m', x, y] pen move | ['u'] pen up | ['dash']
+  input(ev) {
+    if (this.finished) return;
+    const e = ev.length === 3 ? [ev[0], mm(ev[1]), mm(ev[2])] : [ev[0]];
+    this.inputs.push([this.frame, ...e]);
+    const w = this.world;
+    if (e[0] === 'd') w.penDown(e[1], e[2]);
+    else if (e[0] === 'm') w.penMove(e[1], e[2]);
+    else if (e[0] === 'u') w.penUp();
+    else if (e[0] === 'dash') w.requestDash();
   }
 
   // While the world is not stepping, the previous-frame positions the renderer
@@ -61,8 +71,8 @@ export class Run {
     }
   }
 
-  // Advance one 60 Hz frame.  Events from the world are collected in this.events for the
-  // caller to drain (effects, sound).
+  // Advance one 60 Hz frame.  World events and the run's own (respawn, pickup) collect
+  // in this.events for the caller to drain.
   step() {
     const w = this.world;
     if (w.status === 'won') return;
@@ -85,9 +95,36 @@ export class Run {
       this.events.push(ev);
       if (ev.type === 'death') {
         this.falls++;
+        this.fallsAt.set(w.cp, (this.fallsAt.get(w.cp) || 0) + 1);
         this.dead = DEAD_FRAMES;
       }
     }
     w.events.length = 0;
+    if (w.status === 'play' || w.status === 'won') {
+      const b = w.ball;
+      const r2 = (P.BALL_RADIUS + PICKUP_RADIUS) ** 2;
+      this.level.pickups.forEach((p, i) => {
+        if (!this.got[i] && (p.x - b.x) ** 2 + (p.y - b.y) ** 2 < r2) {
+          this.got[i] = true;
+          this.events.push({ type: 'pickup', i, x: p.x, y: p.y, n: this.pickupCount });
+        }
+      });
+    }
   }
+}
+
+// Replay a recorded input sequence from the start.  Returns the finished Run.
+export function replay(level, inputs, { maxFrames = 60 * 600 } = {}) {
+  const run = new Run(level);
+  let k = 0;
+  while (!run.finished && run.frame < maxFrames) {
+    while (k < inputs.length && inputs[k][0] === run.frame) {
+      const [, ...ev] = inputs[k++];
+      run.input(ev);
+    }
+    if (k < inputs.length && inputs[k][0] < run.frame) throw new Error(`input ${k} is out of order`);
+    run.step();
+    run.events.length = 0;
+  }
+  return run;
 }

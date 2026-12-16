@@ -29,11 +29,11 @@ async function boot() {
   window.addEventListener('resize', resize);
   resize();
   new Input(canvas, cam, {
-    penDown: (x, y) => run.penDown(x, y),
-    penMove: (x, y) => run.penMove(x, y),
-    penUp: () => run.penUp(),
+    penDown: (x, y) => run.input(['d', x, y]),
+    penMove: (x, y) => run.input(['m', x, y]),
+    penUp: () => run.input(['u']),
     action: (name) => {
-      if (name === 'dash') run.dash();
+      if (name === 'dash') run.input(['dash']);
       if (name === 'restart') {
         run = new Run(level);
         snap = true;

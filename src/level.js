@@ -1,95 +1,124 @@
-// Level files: JSON in, engine level out.
+// Level files: JSON in, engine level out.  The format is documented in docs/LEVELS.md.
 //
-// A level file is plain data written by hand or by the editor (levels/*.json, format in
-// docs/LEVELS.md).  compileLevel() validates it and turns it into the object the engine's
-// World expects: static collider segments, hazards, fallers, goal box, kill height and
-// checkpoints.  Nothing here touches the contact model.
+// compileLevel() validates a parsed file and turns it into what the engine's World
+// expects -- linked static collider segments, hazards, fallers, goal box, kill height,
+// checkpoints -- plus what the game layer needs (bodies to draw, pickups, guides, par).
+// Nothing here touches the contact model.
 
 import { P } from '../engine/params.js';
 
 export const FORMAT = 1;
+export const PARAM_KEYS = ['inkMax', 'inkRefill', 'inkLife'];
 
-const R = P.BALL_RADIUS;
-const KILL_MARGIN = 5; // m below the lowest terrain point, as the benchmark's KILL_Y
+const KILL_MARGIN = 5; // m below the lowest walkable point, as the benchmark's KILL_Y
+const BODY_DEPTH = 3; // surface bodies reach this far below the kill height
 
-function fail(id, msg) {
-  throw new Error(`level ${id || '?'}: ${msg}`);
-}
+const isNum = Number.isFinite;
+const isPt = (p) => Array.isArray(p) && p.length === 2 && p.every(isNum);
+const isBox = (b) => Array.isArray(b) && b.length === 4 && b.every(isNum) && b[2] > b[0] && b[3] > b[1];
 
-function isPt(p) {
-  return Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
-}
-
-function isBox(b) {
-  return Array.isArray(b) && b.length === 4 && b.every(Number.isFinite) && b[2] > b[0] && b[3] > b[1];
-}
-
-// Check a parsed level file.  Returns a list of problems (empty when it is fine), so the
-// editor can show them all at once instead of stopping at the first.
+// Check a parsed level file.  Returns every problem found (empty when it is fine), so the
+// editor can list them all at once.
 export function validateLevel(L) {
   const out = [];
   const need = (cond, msg) => {
     if (!cond) out.push(msg);
   };
-  need(L && typeof L === 'object', 'not an object');
-  if (!L || typeof L !== 'object') return out;
+  if (!L || typeof L !== 'object' || Array.isArray(L)) return ['not an object'];
   need(L.format === FORMAT, `format must be ${FORMAT}`);
-  need(typeof L.id === 'string' && /^[a-z0-9-]+$/.test(L.id), 'id: lower-case letters, digits and dashes');
+  need(typeof L.id === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(L.id), 'id: lower-case letters, digits and dashes');
   need(typeof L.name === 'string' && L.name.length > 0, 'name is required');
+  need(isNum(L.par) && L.par > 0, 'par must be a positive number of seconds');
   need(isPt(L.start), 'start must be [x, y]');
   need(isBox(L.goal), 'goal must be [x0, y0, x1, y1] with x1 > x0 and y1 > y0');
-  need(Number.isFinite(L.par) && L.par > 0, 'par must be a positive number of seconds');
   need(Array.isArray(L.terrain) && L.terrain.length > 0, 'terrain must be a non-empty list');
   for (const [i, t] of (L.terrain || []).entries()) {
-    need(Array.isArray(t.pts) && t.pts.length >= 3 && t.pts.every(isPt), `terrain[${i}]: pts needs 3+ points`);
+    if (t && Array.isArray(t.surface)) {
+      need(t.surface.length >= 2 && t.surface.every(isPt), `terrain[${i}].surface needs 2+ points`);
+      need(t.surface.every((p, k) => k === 0 || !isPt(p) || !isPt(t.surface[k - 1]) || p[0] >= t.surface[k - 1][0]),
+        `terrain[${i}].surface must run left to right`);
+    } else if (t && Array.isArray(t.pts)) {
+      need(t.pts.length >= 3 && t.pts.every(isPt), `terrain[${i}].pts needs 3+ points`);
+    } else {
+      out.push(`terrain[${i}] needs "surface" or "pts"`);
+    }
   }
-  for (const [i, c] of (L.checkpoints || []).entries()) {
-    need(isPt([c.x, c.y]), `checkpoints[${i}] needs x and y`);
+  if (L.params !== undefined) {
+    need(L.params && typeof L.params === 'object', 'params must be an object');
+    for (const [k, v] of Object.entries(L.params || {})) {
+      need(PARAM_KEYS.includes(k), `params.${k} is not a known parameter`);
+      need(isNum(v) && v > 0, `params.${k} must be a positive number`);
+    }
   }
-  for (const [i, h] of (L.hazards || []).entries()) {
-    need(isBox(h.box), `hazards[${i}].box must be [x0, y0, x1, y1]`);
+  for (const [i, c] of (L.checkpoints || []).entries()) need(c && isNum(c.x) && isNum(c.y), `checkpoints[${i}] needs x and y`);
+  for (const [i, h] of (L.hazards || []).entries()) need(h && isBox(h.box), `hazards[${i}].box must be [x0, y0, x1, y1]`);
+  for (const [i, f] of (L.fallers || []).entries()) need(f && isNum(f.trigger) && isNum(f.x) && isNum(f.y), `fallers[${i}] needs trigger, x and y`);
+  for (const [i, g] of (L.pickups || []).entries()) need(g && isNum(g.x) && isNum(g.y), `pickups[${i}] needs x and y`);
+  for (const [i, g] of (L.guides || []).entries()) {
+    need(g && (Array.isArray(g.pts) || g.dash), `guides[${i}] needs pts or dash`);
+    if (g && g.pts) need(g.pts.length >= 2 && g.pts.every(isPt), `guides[${i}].pts needs 2+ points`);
+    if (g && g.at !== undefined) need(isNum(g.at), `guides[${i}].at must be a number`);
+    if (g && g.show !== undefined) need(['always', 'falls', 'never'].includes(g.show), `guides[${i}].show: always, falls or never`);
   }
-  for (const [i, f] of (L.fallers || []).entries()) {
-    need(Number.isFinite(f.trigger) && isPt([f.x, f.y]), `fallers[${i}] needs trigger, x, y`);
-  }
-  for (const [i, g] of (L.pickups || []).entries()) {
-    need(isPt([g.x, g.y]), `pickups[${i}] needs x and y`);
-  }
-  if (L.killY !== undefined) need(Number.isFinite(L.killY), 'killY must be a number');
+  if (L.killY !== undefined) need(isNum(L.killY), 'killY must be a number');
+  if (L.backdrop !== undefined) need(typeof L.backdrop === 'string', 'backdrop must be a string');
   return out;
 }
 
-// Edges of a closed polygon as segments [ax, ay, bx, by].
-function polygonEdges(pts) {
-  const segs = [];
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[i];
-    const b = pts[(i + 1) % pts.length];
-    if (a[0] !== b[0] || a[1] !== b[1]) segs.push([a[0], a[1], b[0], b[1]]);
-  }
-  return segs;
+// Closed outline of a terrain item.
+export function outlineOf(t, bottom) {
+  if (t.pts) return t.pts.map((p) => [...p]);
+  const s = t.surface;
+  return [...s.map((p) => [...p]), [s[s.length - 1][0], bottom], [s[0][0], bottom]];
+}
+
+export function killYOf(L) {
+  if (isNum(L.killY)) return L.killY;
+  const ys = [L.start[1], L.goal[1], ...(L.checkpoints || []).map((c) => c.y)];
+  for (const t of L.terrain) if (t.surface) for (const p of t.surface) ys.push(p[1]);
+  return Math.min(...ys) - KILL_MARGIN;
 }
 
 export function compileLevel(L) {
   const problems = validateLevel(L);
-  if (problems.length) fail(L && L.id, problems.join('; '));
+  if (problems.length) throw new Error(`level ${L && L.id ? L.id : '?'}: ${problems.join('; ')}`);
 
+  const killY = killYOf(L);
+  const bottom = killY - BODY_DEPTH;
+  // Every outline becomes a ring of linked segments (DECISIONS 12).
   const segments = [];
-  let yMin = Infinity;
+  const bodies = [];
   for (const t of L.terrain) {
-    segments.push(...polygonEdges(t.pts));
-    for (const p of t.pts) yMin = Math.min(yMin, p[1]);
+    const pts = outlineOf(t, bottom).filter((p, i, a) => {
+      const q = a[(i + 1) % a.length];
+      return p[0] !== q[0] || p[1] !== q[1];
+    });
+    const first = segments.length;
+    const n = pts.length;
+    for (let i = 0; i < n; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % n];
+      segments.push([a[0], a[1], b[0], b[1], first + ((i - 1 + n) % n), first + ((i + 1) % n)]);
+    }
+    bodies.push({ kind: t.surface ? 'ground' : 'block', pts, top: t.surface ? t.surface.map((p) => [...p]) : null });
   }
-  // Only terrain the ball can reach counts for the kill height: polygons usually extend
-  // far below the surface to fill the screen, so use the start and goal as a floor too.
-  const surfaceMin = Math.min(L.start[1], L.goal[1], ...(L.checkpoints || []).map((c) => c.y));
-  const killY = L.killY ?? surfaceMin - KILL_MARGIN;
 
   const checkpoints = [{ x: L.start[0], y: L.start[1], at: -Infinity }].concat(
-    (L.checkpoints || [])
-      .map((c) => ({ x: c.x, y: c.y, at: c.at ?? c.x }))
-      .sort((a, b) => a.at - b.at),
+    (L.checkpoints || []).map((c) => ({ x: c.x, y: c.y, at: c.at ?? c.x })).sort((a, b) => a.at - b.at),
   );
+
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let y0 = Infinity;
+  let y1 = -Infinity;
+  for (const b of bodies) {
+    for (const [x, y] of b.top || b.pts) {
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }
+  }
 
   return {
     id: L.id,
@@ -97,31 +126,18 @@ export function compileLevel(L) {
     source: L,
     segments,
     faces: [],
-    hazards: (L.hazards || []).map((h) => ({
-      lo: [h.box[0], h.box[1]],
-      hi: [h.box[2], h.box[3]],
-      kind: h.kind || 'spikes',
-    })),
+    bodies,
+    hazards: (L.hazards || []).map((h) => ({ lo: [h.box[0], h.box[1]], hi: [h.box[2], h.box[3]], kind: h.kind || 'thorns' })),
     fallers: (L.fallers || []).map((f) => ({ trigger_x: f.trigger, spawn: [f.x, f.y], prim: -1 })),
     pickups: (L.pickups || []).map((g) => ({ x: g.x, y: g.y })),
+    guides: (L.guides || []).map((g) => ({ at: g.at ?? (g.pts ? g.pts[0][0] - 1.5 : 0), pts: g.pts || null, dash: !!g.dash, show: g.show || 'falls' })),
     goal: [...L.goal],
     killY,
+    bottom,
     checkpoints,
     par: L.par,
-    bounds: levelBounds(L, yMin),
+    params: { ...(L.params || {}) },
+    backdrop: L.backdrop || null,
+    bounds: { x0, x1, y0, y1: Math.max(y1, L.goal[3]) + 2 * P.BALL_RADIUS },
   };
-}
-
-function levelBounds(L, yMin) {
-  let x0 = Infinity;
-  let x1 = -Infinity;
-  let y1 = -Infinity;
-  for (const t of L.terrain) {
-    for (const [x, y] of t.pts) {
-      x0 = Math.min(x0, x);
-      x1 = Math.max(x1, x);
-      y1 = Math.max(y1, y);
-    }
-  }
-  return { x0, x1, y0: yMin, y1: Math.max(y1, L.goal[3]) + 2 * R };
 }

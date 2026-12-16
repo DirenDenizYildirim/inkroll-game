@@ -2,39 +2,72 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { compileLevel, validateLevel } from '../../src/level.js';
-import { Run } from '../../src/run.js';
+import { Run, replay, DEAD_FRAMES } from '../../src/run.js';
 
 const read = (id) => JSON.parse(readFileSync(new URL(`../../levels/${id}.json`, import.meta.url), 'utf8'));
 
-test('the blank level validates and compiles', () => {
+// A small test level: a ground body, a pit, another ground body, a pickup.
+function sample(extra = {}) {
+  return {
+    format: 1, id: 'sample', name: 'Sample', par: 30, start: [1, 0], goal: [14, -0.5, 14.75, 0.5],
+    terrain: [
+      { surface: [[0, 0], [5, -0.2]] },
+      { surface: [[6, -0.25], [15, -0.5]] },
+      { pts: [[-0.6, -9], [-0.6, 3], [0, 3], [0, -9]] },
+    ],
+    hazards: [{ box: [5, -1.6, 6, -1.2] }],
+    checkpoints: [{ x: 7, y: -0.3 }],
+    pickups: [{ x: 3, y: 0.3 }],
+    ...extra,
+  };
+}
+
+test('the blank level validates, compiles and is won with no input', () => {
   const L = read('blank');
   assert.deepEqual(validateLevel(L), []);
-  const lv = compileLevel(L);
-  assert.equal(lv.segments.length, 8);
-  assert.equal(lv.checkpoints.length, 1);
-  assert.ok(lv.killY < 0);
-});
-
-test('the blank level is won with no input at all', () => {
-  const run = new Run(compileLevel(read('blank')));
+  const run = new Run(compileLevel(L));
   while (!run.finished && run.frame < 60 * 30) run.step();
   assert.ok(run.finished, `ball at x=${run.world.ball.x}`);
   assert.equal(run.falls, 0);
 });
 
 test('validation lists every problem', () => {
-  const bad = { format: 1, id: 'Bad Id', name: '', start: [0], goal: [1, 1, 0, 0], par: -1, terrain: [] };
+  const bad = { format: 1, id: 'Bad Id', name: '', start: [0], goal: [1, 1, 0, 0], par: -1, terrain: [{ surface: [[2, 0], [1, 0]] }, {}], params: { gravity: 1 } };
   const p = validateLevel(bad);
-  assert.ok(p.length >= 6, p.join('\n'));
+  assert.ok(p.length >= 8, p.join('\n'));
   assert.throws(() => compileLevel(bad), /level Bad Id/);
 });
 
+test('surface bodies close down to below the kill height, as linked rings', () => {
+  const lv = compileLevel(sample());
+  assert.equal(lv.killY, -5.5);
+  const ground = lv.bodies[0].pts;
+  assert.deepEqual(ground, [[0, 0], [5, -0.2], [5, -8.5], [0, -8.5]]);
+  // ring links: every segment's next has it as prev
+  lv.segments.forEach((s, i) => {
+    assert.equal(lv.segments[s[5]][4], i);
+    assert.equal(lv.segments[s[5]][0], s[2]);
+    assert.equal(lv.segments[s[5]][1], s[3]);
+  });
+});
+
+test('pickups are collected once and counted', () => {
+  const run = new Run(compileLevel(sample()));
+  run.input(['dash']);
+  const got = [];
+  for (let f = 0; f < 120; f++) {
+    run.step();
+    for (const e of run.events) if (e.type === 'pickup') got.push(e.i);
+    run.events.length = 0;
+  }
+  assert.deepEqual(got, [0]);
+  assert.equal(run.pickupCount, 1);
+});
+
 test('a fall respawns at the last checkpoint after a fixed number of frames', () => {
-  const L = read('blank');
-  L.terrain = [{ pts: [[-0.6, -3], [-0.6, 3], [0, 3], [0, 0], [3, 0], [3, -3]] }];
-  L.checkpoints = [{ x: 1.5, y: 0 }];
+  const L = sample({ terrain: [{ surface: [[0, 0], [3, 0]] }, { surface: [[9, 0], [15, -0.5]] }], hazards: [], checkpoints: [{ x: 1.5, y: 0 }] });
   const run = new Run(compileLevel(L));
-  run.dash();
+  run.input(['dash']);
   let respawnAt = -1;
   let deathAt = -1;
   while (run.frame < 60 * 10 && respawnAt < 0) {
@@ -46,7 +79,32 @@ test('a fall respawns at the last checkpoint after a fixed number of frames', ()
     run.events.length = 0;
   }
   assert.equal(run.falls, 1);
-  assert.equal(respawnAt - deathAt, 51);
+  assert.equal(respawnAt - deathAt, DEAD_FRAMES);
   assert.equal(run.world.cp, 1);
   assert.equal(run.world.ball.x, 1.5);
+});
+
+test('a recorded run with drawing, a dash and a fall replays bit for bit', () => {
+  const lv = compileLevel(sample());
+  const run = new Run(lv);
+  const trace = [];
+  for (let f = 0; f < 60 * 12 && !run.finished; f++) {
+    if (f === 20) run.input(['dash']); // too early: falls into the pit
+    if (f === 240) {
+      // after the respawn: bridge the pit by hand, with a little jitter, then dash
+      run.input(['d', 4.6123456, -0.2]);
+      for (let k = 1; k <= 20; k++) run.input(['m', 4.6 + k * 0.08 + Math.sin(k) * 0.004, -0.2 - k * 0.003]);
+      run.input(['u']);
+    }
+    if (f === 300) run.input(['dash']);
+    run.step();
+    trace.push([run.world.ball.x, run.world.ball.y]);
+    run.events.length = 0;
+  }
+  const again = replay(lv, run.inputs, { maxFrames: run.frame });
+  assert.equal(again.frame, run.frame);
+  assert.equal(again.falls, run.falls);
+  assert.equal(again.world.ball.x, run.world.ball.x);
+  assert.equal(again.world.ball.y, run.world.ball.y);
+  assert.ok(run.inputs.every((e) => e.length < 3 || (Math.round(e[2] * 1000) === e[2] * 1000)), 'inputs are rounded to mm');
 });
