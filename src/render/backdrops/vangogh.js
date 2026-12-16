@@ -18,14 +18,14 @@ const INKS = [
 
 // ---- shared motifs --------------------------------------------------------------------
 
-function hillLine(W, H, base, amp, seed) {
+export function hillLine(W, H, base, amp, seed) {
   const r = rng(seed);
   const ph = [r() * 6, r() * 6];
   return (x) => H * (base + amp * (0.6 * Math.sin((x / W) * 7 + ph[0]) + 0.4 * Math.sin((x / W) * 17 + ph[1])));
 }
 
 // A star or the moon's halo: a yellow body and rings carved into the blue around it.
-function star(P, x, y, r, { rings = 3, body = true } = {}) {
+export function star(P, x, y, r, { rings = 3, body = true } = {}) {
   P.carve('blue', (c) => {
     for (let k = 1; k <= rings; k++) {
       c.lineWidth = Math.max(1.5, r * 0.16);
@@ -52,7 +52,7 @@ function star(P, x, y, r, { rings = 3, body = true } = {}) {
 }
 
 // The flame of a cypress: a tall, wavering, pointed shape, carved with rising strokes.
-function cypress(P, x, base, top, w, seed) {
+export function cypress(P, x, base, top, w, seed) {
   const r = rng(seed);
   const left = [];
   const right = [];
@@ -82,7 +82,7 @@ function cypress(P, x, base, top, w, seed) {
   });
 }
 
-function houses(P, x0, x1, ground, H, seed, { steeple = null } = {}) {
+export function houses(P, x0, x1, ground, H, seed, { steeple = null } = {}) {
   const r = rng(seed);
   let x = x0;
   while (x < x1) {

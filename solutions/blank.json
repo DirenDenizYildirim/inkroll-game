@@ -1,1 +1,9 @@
-{"level":"blank","source":"pilot","frames":550,"time":9.167,"falls":0,"pickups":0,"inputs":[]}
+{
+  "level": "blank",
+  "source": "pilot",
+  "frames": 550,
+  "time": 9.167,
+  "falls": 0,
+  "pickups": 0,
+  "inputs": []
+}

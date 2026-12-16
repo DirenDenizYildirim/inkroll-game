@@ -16,6 +16,7 @@ async function boot() {
   const params = new URLSearchParams(location.search);
   const id = params.get('level') || 'blank';
   const level = compileLevel(await loadLevelFile(id));
+  if (params.get('bg')) level.backdrop = params.get('bg'); // dev: try a painting behind any level
   const scene = new SceneRenderer(canvas);
   scene.setLevel(level);
   let run = new Run(level);

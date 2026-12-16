@@ -3,8 +3,10 @@
 
 import { Press, makeCanvas, gouge, rng } from '../print.js';
 import { VAN_GOGH } from './vangogh.js';
+import { VAN_GOGH_DAY } from './vangogh-day.js';
+import { VAN_GOGH_NIGHT } from './vangogh-night.js';
 
-export const BACKDROPS = { ...VAN_GOGH };
+export const BACKDROPS = { ...VAN_GOGH, ...VAN_GOGH_DAY, ...VAN_GOGH_NIGHT };
 
 // Paper wash over the painting: how far it is pushed back behind the playfield.
 export const WASH = 0.42;

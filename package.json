@@ -8,6 +8,6 @@
   "scripts": {
     "test": "node --test \"test/**/*.test.mjs\"",
     "build": "node tools/build.mjs",
-    "serve": "python3 -m http.server 8000"
+    "serve": "node tools/serve.mjs 8000"
   }
 }

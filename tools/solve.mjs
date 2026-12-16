@@ -5,6 +5,7 @@
 //   node tools/solve.mjs --dry <id>           report only, write nothing
 
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { compactSolution } from './format.mjs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileLevel } from '../src/level.js';
@@ -50,7 +51,7 @@ for (const id of ids) {
     if (keep && keep.source === 'recorded' && !args.includes('--force')) {
       console.log('  kept the hand-recorded solution (use --force to replace)');
     } else {
-      writeFileSync(path, `${JSON.stringify(out, null, 0).replace(/\],\[/g, '],\n[')}\n`);
+      writeFileSync(path, compactSolution(out));
     }
   }
 }

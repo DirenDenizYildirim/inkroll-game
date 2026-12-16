@@ -14,15 +14,32 @@ export class Input {
     this.camera = camera;
     this.h = handlers; // {penDown(x,y), penMove(x,y), penUp(), action(name)}
     this.keys = DEFAULT_KEYS;
+    this.enabled = true;
     this.pointerId = null;
     this.touches = new Set();
     canvas.style.touchAction = 'none';
-    canvas.addEventListener('pointerdown', (e) => this.down(e));
-    canvas.addEventListener('pointermove', (e) => this.move(e));
-    canvas.addEventListener('pointerup', (e) => this.up(e));
-    canvas.addEventListener('pointercancel', (e) => this.up(e));
-    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-    window.addEventListener('keydown', (e) => this.key(e));
+    this.on = [
+      [canvas, 'pointerdown', (e) => this.enabled && this.down(e)],
+      [canvas, 'pointermove', (e) => this.enabled && this.move(e)],
+      [canvas, 'pointerup', (e) => this.up(e)],
+      [canvas, 'pointercancel', (e) => this.up(e)],
+      [canvas, 'contextmenu', (e) => this.enabled && e.preventDefault()],
+      [window, 'keydown', (e) => this.enabled && this.key(e)],
+    ];
+    for (const [t, type, f] of this.on) t.addEventListener(type, f);
+  }
+
+  dispose() {
+    for (const [t, type, f] of this.on) t.removeEventListener(type, f);
+  }
+
+  // Lift the pen (e.g. when the game pauses mid-stroke).
+  release() {
+    if (this.pointerId !== null) {
+      this.pointerId = null;
+      this.h.penUp();
+    }
+    this.touches.clear();
   }
 
   world(e) {
@@ -58,7 +75,7 @@ export class Input {
 
   up(e) {
     this.touches.delete(e.pointerId);
-    if (e.pointerId !== this.pointerId) return;
+    if (e.pointerId !== this.pointerId || this.pointerId === null) return;
     this.pointerId = null;
     this.h.penUp();
   }

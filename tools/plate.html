@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- Dev: print one backdrop plate.  ?bg=<key>&w=1280&h=720&horizon=0.62&wash=0.42 -->
+<meta charset="utf-8">
+<title>plate</title>
+<style>html,body{margin:0;background:#888}canvas{display:block}</style>
+<script type="module">
+import { renderPlate, BACKDROPS } from '../src/render/backdrops/index.js';
+const q = new URLSearchParams(location.search);
+const W = +(q.get('w') || 1280), H = +(q.get('h') || 720);
+const key = q.get('bg') || 'starry-night';
+if (!BACKDROPS[key]) throw new Error(`no backdrop "${key}"; have: ${Object.keys(BACKDROPS).join(', ')}`);
+const t = performance.now();
+const plate = renderPlate(key, W, H, +(q.get('scale') || 1), { horizon: +(q.get('horizon') || 0.62), wash: +(q.get('wash') ?? 0.42) });
+document.title = `${key} ${Math.round(performance.now() - t)} ms`;
+plate.style.width = W + 'px';
+document.body.append(plate);
+document.documentElement.dataset.ready = '1';
+</script>
