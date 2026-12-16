@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1C1814">
 <title>Roly — a pill bug in the gallery</title>
+<meta name="claude:search" content="A browser game in which a rolling pill bug crosses woodcut prints after paintings by Vincent van Gogh. The player draws short-lived red ink lines as bridges and ramps, and dashes over gaps, to reach the flag. Printed in black, red and two colours on cream paper, it plays like a drawing-physics platformer with a gallery of levels.">
 <style>
   :root {
     --paper: #EEE3CC; --paper-2: #F6EEDC; --key: #1C1814; --red: #E0442A; --mute: #6E6253;
@@ -101,7 +102,7 @@
 
   /* ---- HUD ---- */
   .hud { position: absolute; inset: 0; font-family: var(--sans); }
-  .hud-left { position: absolute; left: max(14px, env(safe-area-inset-left)); top: 12px; display: flex; flex-direction: column; gap: 6px;
+  .hud-left { position: absolute; left: max(14px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 6px;
     background: var(--paper); border: 2px solid var(--key); padding: 7px 10px; box-shadow: 3px 3px 0 var(--key); }
   .meter { display: flex; align-items: center; gap: 8px; }
   .meter-name { font: 800 0.68rem var(--sans); letter-spacing: 0.12em; width: 2.6rem; }
@@ -112,7 +113,7 @@
   .dash-pip { --p: 100%; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--key);
     background: conic-gradient(var(--key) var(--p), transparent 0); }
   .dash-pip.ready { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--key); }
-  .hud-right { position: absolute; right: max(14px, env(safe-area-inset-right)); top: 12px; display: flex; align-items: stretch; gap: 10px; }
+  .hud-right { position: absolute; right: max(14px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); display: flex; align-items: stretch; gap: 10px; }
   .clock, .seeds { background: var(--paper); border: 2px solid var(--key); box-shadow: 3px 3px 0 var(--key); padding: 4px 10px; }
   .clock { text-align: right; min-width: 5.2rem; }
   .time { font: 800 1.45rem/1 var(--sans); font-variant-numeric: tabular-nums; }
