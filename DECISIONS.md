@@ -51,3 +51,22 @@ camera as drawn when the event arrives.
 ES modules into one classic script and embeds every level file. It writes
 `dist/game.html`, which opens by double-click. Screenshot checks use the pre-installed
 Playwright through `tools/shoot.mjs` and stay out of `npm test`, which has no dependencies.
+
+## Art direction (proposal stage)
+
+**9. Art proposals are rendered in code from one shared frozen scene.** `art/scene.js`
+holds one moment of play: real geometry at game scale (ball radius 0.25 m, a 14 m wide
+view). `art/board.html?d=garden|lantern|woodcut` renders it, plus a hero sheet, in each
+direction. The boards (`docs/art/*.jpg`, JPEG to keep the repo small) compare like for
+like, and the chosen direction's drawing code becomes the start of the real renderer.
+`docs/ART_DIRECTIONS.md` has the write-up.
+
+**10. Readability rules that hold whatever direction is chosen.** The player's ink owns
+one colour that nothing else uses. Hazards are coded by shape (jagged) and pattern
+(diagonal stripes) as well as colour. The rolling surface is the strongest edge in the
+frame. Ink ageing is visible, so a fading bridge can be read.
+
+**11. No stars, rainbows or round pink heroes.** The genre references use stars (goals,
+collectibles), rainbow ink and a pink round hero with cheeks. None of the proposals uses
+any of them. Each one's hero is a creature that is round for its own reason: a snail
+shell, a paper lantern, a curled pill bug.
