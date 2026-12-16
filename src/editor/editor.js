@@ -32,7 +32,7 @@ const TOOLS = [
   ['goal', 'Goal', 'G', 'Drag the goal box (or click for a standard one).'],
   ['checkpoint', 'Checkpoint', 'C', 'Click a point on the ground. Passing its x makes it the respawn point.'],
   ['seed', 'Seed', 'K', 'Click where a seed hangs. Reward bold lines.'],
-  ['thorns', 'Thorns', 'H', 'Drag a box, usually across the bottom of a pit (or click for a standard one).'],
+  ['thorns', 'Thorns', 'H', 'Drag a box, usually across the bottom of a pit (or click for a standard one). O turns a selected bed: up, right, down, left.'],
   ['burr', 'Burr', 'F', 'Click where the burr hangs, then click the x that triggers its drop.'],
   ['guide', 'Guide', 'L', 'Click the stroke a player should draw; Enter to finish. Edit at / dash / show in the selection box.'],
 ];
@@ -752,6 +752,15 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Delete' || e.code === 'Backspace') return removeSelection();
   if (e.code === 'KeyP') return startPlay({ fromMouse: e.shiftKey });
+  if (e.code === 'KeyO' && sel && sel.kind === 'hazards') {
+    const order = ['up', 'right', 'down', 'left'];
+    return change(() => {
+      const h = L.hazards[sel.i];
+      const next = order[(order.indexOf(h.face || 'up') + 1) % 4];
+      if (next === 'up') delete h.face;
+      else h.face = next;
+    }, { preview: true });
+  }
   if (e.code === 'KeyN') return toggle('snap');
   if (e.code === 'KeyW') return toggle('preview');
   if (e.code === 'KeyY') return toggle('trace');
@@ -901,6 +910,13 @@ function draw() {
     ctx.strokeStyle = on ? COL.sel : COL.thorns;
     ctx.lineWidth = (on ? 2.5 : 1.5) * px;
     ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    // the side the points face, as a heavier edge
+    const f = hz.face || 'up';
+    ctx.lineWidth = 4 * px;
+    if (f === 'up') line([x0, y1], [x1, y1]);
+    else if (f === 'down') line([x0, y0], [x1, y0]);
+    else if (f === 'left') line([x0, y0], [x0, y1]);
+    else line([x1, y0], [x1, y1]);
   });
 
   // goal

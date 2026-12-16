@@ -108,3 +108,28 @@ test('a recorded run with drawing, a dash and a fall replays bit for bit', () =>
   assert.equal(again.world.ball.y, run.world.ball.y);
   assert.ok(run.inputs.every((e) => e.length < 3 || (Math.round(e[2] * 1000) === e[2] * 1000)), 'inputs are rounded to mm');
 });
+
+test('thorns face up by default and can face down or sideways; a ceiling bed kills', () => {
+  assert.deepEqual(validateLevel(sample({ hazards: [{ box: [5, -1.6, 6, -1.2], face: 'down' }] })), []);
+  assert.ok(validateLevel(sample({ hazards: [{ box: [5, -1.6, 6, -1.2], face: 'north' }] })).some((p) => /face/.test(p)));
+  const L = compileLevel(sample({ hazards: [{ box: [5, -1.6, 6, -1.2] }, { box: [7, 0.4, 9, 0.6], face: 'down' }] }));
+  assert.deepEqual(L.hazards.map((h) => h.face), ['up', 'down']);
+  // a ceiling bed low enough to touch the rolling ball (its top at y = -0.3 + 0.5) is a fall
+  const low = compileLevel(sample({ hazards: [{ box: [7, 0.15, 9, 0.4], face: 'down' }], pickups: [] }));
+  const run = new Run(low);
+  let cause = null;
+  let drawn = false;
+  for (let f = 0; f < 60 * 12 && !cause; f++) {
+    if (!drawn && run.world.ball.x > 3.8) {
+      // bridge the pit, so the only way to die is the ceiling bed
+      run.input(['d', 4.8, -0.2]);
+      run.input(['m', 6.2, -0.25]);
+      run.input(['u']);
+      drawn = true;
+    }
+    run.step();
+    for (const ev of run.events) if (ev.type === 'death') cause = ev.cause;
+    run.events.length = 0;
+  }
+  assert.equal(cause, 'hazard');
+});

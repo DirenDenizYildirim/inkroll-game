@@ -47,7 +47,7 @@ needs the ground (with 0.1 s of grace) and recharges in 1 s.
 | `terrain` | yes | Solid ground, as a list of bodies (below). |
 | `backdrop` | no | Key of the painting behind the level (`src/render/backdrops/`). |
 | `params` | no | Per-level ink rules: `inkMax` (m of ink, default 10), `inkRefill` (m/s, default 2.5), `inkLife` (s a piece of ink lasts, default 3). |
-| `hazards` | no | `{ "box": [x0, y0, x1, y1], "kind": "thorns" }`: touching the box is a fall. Thorns at the bottom of a pit are the usual case. |
+| `hazards` | no | `{ "box": [x0, y0, x1, y1], "kind": "thorns", "face": "up" }`: touching the box is a fall. Thorns at the bottom of a pit are the usual case. `face` (`up`, `down`, `left` or `right`; default `up`) is the way the points face: `down` hangs a bed from a ceiling, `left`/`right` set it in a wall. It changes only the look. |
 | `fallers` | no | `{ "trigger": x, "x": .., "y": .. }`: a burr hanging at `(x, y)` that drops when the ball passes `trigger`. It is a body of radius 0.3 m that rolls on ground and ink. Touching it is a fall. |
 | `checkpoints` | no | `{ "x": .., "y": .. }`: passing `x` makes this the respawn point (on the ground at `(x, y)`). An optional `at` moves the activation line. The start is always checkpoint 0. |
 | `pickups` | no | `{ "x": .., "y": .. }`: seeds; collected within 0.45 m of the ball's centre. Place them where a bolder line than necessary reaches them. |

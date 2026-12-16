@@ -9,6 +9,9 @@ import { P } from '../engine/params.js';
 
 export const FORMAT = 1;
 export const PARAM_KEYS = ['inkMax', 'inkRefill', 'inkLife'];
+// The way a thorn bed's points face: up from a pit's floor, down from a ceiling, or out of a
+// wall.  Only the look depends on it; touching the box is a fall either way.
+export const FACES = ['up', 'down', 'left', 'right'];
 
 const KILL_MARGIN = 5; // m below the lowest walkable point, as the benchmark's KILL_Y
 const BODY_DEPTH = 3; // surface bodies reach this far below the kill height
@@ -51,7 +54,10 @@ export function validateLevel(L) {
     }
   }
   for (const [i, c] of (L.checkpoints || []).entries()) need(c && isNum(c.x) && isNum(c.y), `checkpoints[${i}] needs x and y`);
-  for (const [i, h] of (L.hazards || []).entries()) need(h && isBox(h.box), `hazards[${i}].box must be [x0, y0, x1, y1]`);
+  for (const [i, h] of (L.hazards || []).entries()) {
+    need(h && isBox(h.box), `hazards[${i}].box must be [x0, y0, x1, y1]`);
+    if (h && h.face !== undefined) need(FACES.includes(h.face), `hazards[${i}].face: ${FACES.join(', ')}`);
+  }
   for (const [i, f] of (L.fallers || []).entries()) need(f && isNum(f.trigger) && isNum(f.x) && isNum(f.y), `fallers[${i}] needs trigger, x and y`);
   for (const [i, g] of (L.pickups || []).entries()) need(g && isNum(g.x) && isNum(g.y), `pickups[${i}] needs x and y`);
   for (const [i, g] of (L.guides || []).entries()) {
@@ -127,7 +133,7 @@ export function compileLevel(L) {
     segments,
     faces: [],
     bodies,
-    hazards: (L.hazards || []).map((h) => ({ lo: [h.box[0], h.box[1]], hi: [h.box[2], h.box[3]], kind: h.kind || 'thorns' })),
+    hazards: (L.hazards || []).map((h) => ({ lo: [h.box[0], h.box[1]], hi: [h.box[2], h.box[3]], kind: h.kind || 'thorns', face: h.face || 'up' })),
     fallers: (L.fallers || []).map((f) => ({ trigger_x: f.trigger, spawn: [f.x, f.y], prim: -1 })),
     pickups: (L.pickups || []).map((g) => ({ x: g.x, y: g.y })),
     guides: (L.guides || []).map((g) => ({ at: g.at ?? (g.pts ? g.pts[0][0] - 1.5 : 0), pts: g.pts || null, dash: !!g.dash, show: g.show || 'falls' })),

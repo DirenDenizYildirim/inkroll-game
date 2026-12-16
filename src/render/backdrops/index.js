@@ -5,8 +5,10 @@ import { Press, makeCanvas, gouge, rng } from '../print.js';
 import { VAN_GOGH } from './vangogh.js';
 import { VAN_GOGH_DAY } from './vangogh-day.js';
 import { VAN_GOGH_NIGHT } from './vangogh-night.js';
+import { HOKUSAI_A } from './hokusai-a.js';
+import { HOKUSAI_B } from './hokusai-b.js';
 
-export const BACKDROPS = { ...VAN_GOGH, ...VAN_GOGH_DAY, ...VAN_GOGH_NIGHT };
+export const BACKDROPS = { ...VAN_GOGH, ...VAN_GOGH_DAY, ...VAN_GOGH_NIGHT, ...HOKUSAI_A, ...HOKUSAI_B };
 
 // Paper wash over the painting: how far it is pushed back behind the playfield.
 export const WASH = 0.42;

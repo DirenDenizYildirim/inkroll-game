@@ -118,11 +118,19 @@ export function terrainMarks(level) {
     deep.push({ pts, bbox: bboxOf(pts) });
   }
 
-  // thorn beds: a paper window cut into the dark, black spikes standing in it
+  // thorn beds: a paper window cut into the dark, black spikes standing in it.  The window
+  // reaches past the points (where they face) and a little behind the base.
   level.hazards.forEach((h, i) => {
     const box = [h.lo[0], h.lo[1], h.hi[0], h.hi[1]];
-    windows.push({ box: [box[0] + 0.02, box[1] - 0.12, box[2] - 0.02, box[3] + 0.32] });
-    spikes.push({ box, seed: 300 + i });
+    const face = h.face || 'up';
+    const [b0, b1, b2, b3] = box;
+    const win =
+      face === 'up' ? [b0 + 0.02, b1 - 0.12, b2 - 0.02, b3 + 0.32]
+      : face === 'down' ? [b0 + 0.02, b1 - 0.32, b2 - 0.02, b3 + 0.12]
+      : face === 'left' ? [b0 - 0.32, b1 + 0.02, b2 + 0.12, b3 - 0.02]
+      : [b0 - 0.12, b1 + 0.02, b2 + 0.32, b3 - 0.02];
+    windows.push({ box: win });
+    spikes.push({ box, face, seed: 300 + i });
   });
 
   return { shapes, carves, inks, windows, spikes, deep, paperOnly, goal: level.goal };
@@ -227,14 +235,33 @@ export function printTile(marks, ix, iy, ppm) {
     if (hit(wdw.box)) K.fillRect(a, b, c - a, d - b);
   }
   K.restore();
-  for (const sp of spikes) thornBed(K, sp.box, sp.seed);
+  for (const sp of spikes) thornBed(K, sp.box, sp.seed, sp.face);
 
   T.setTransform(1, 0, 0, 1, 0, 0);
   T.drawImage(scratch, 0, 0);
   return tile;
 }
 
-function thornBed(c, box, seed) {
+// A thorn bed in its box.  It is drawn facing up in a frame turned to `face`: for 'down'
+// the box is mirrored top to bottom; for 'left' and 'right' its axes are swapped, so the
+// base runs along the wall.
+function thornBed(c, box, seed, face = 'up') {
+  if (face !== 'up') {
+    const [a0, b0, a1, b1] = box;
+    c.save();
+    if (face === 'down') {
+      c.transform(1, 0, 0, -1, 0, b0 + b1);
+      thornBed(c, box, seed);
+    } else {
+      // (u, v) in the drawing -> (x, y): base along the wall, points into the room
+      const right = face === 'right';
+      // map the canonical box [b0, a0, b1, a1] (u along y, v along x) onto the real one
+      c.transform(0, 1, right ? 1 : -1, 0, right ? 0 : a0 + a1, 0);
+      thornBed(c, [b0, a0, b1, a1], seed);
+    }
+    c.restore();
+    return;
+  }
   const [x0, y0, x1, y1] = box;
   const r = rng(seed);
   const n = Math.max(3, Math.round((x1 - x0) / 0.14));
