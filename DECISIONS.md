@@ -240,3 +240,14 @@ move it again. Restarting the whole level for that is out of proportion. A "back
 (Backspace, remappable, and "Last checkpoint" in the pause menu) ends the attempt the way
 a fall does: the same respawn delay, counted as a fall (so it brings the hint line
 nearer), and recorded in the input stream, so replays stay exact.
+
+**35. Respawns can keep the run-up.** A respawn used to put the hero down at 1 m/s. That
+is fine on a slope, but Room III's checkpoints sit on flat ledges before kickers and tall
+steps, where a standing start cannot clear the next gap without first dashing for speed and
+then waiting out the dash's cooldown. A checkpoint now takes an optional `vx`, the speed
+the hero respawns with, set near the speed the hero has when it passes there. Each
+checkpoint is checked by starting the pilot there and playing to the goal (11 checkpoints in Rooms I
+and II also needed it: slow respawns let the ink of a long bridge fade under the hero).
+The same check found one Room III checkpoint inside the rock of a slope, and one in II.6
+that respawned the hero rolling the wrong way along a leftward leg; both are fixed. It
+changes where the hero restarts, not how it moves: the contact model is untouched.

@@ -57,6 +57,7 @@ export function validateLevel(L) {
   for (const [i, c] of (L.checkpoints || []).entries()) {
     if (c && c.at !== undefined) need(isNum(c.at), `checkpoints[${i}].at must be a number`);
     if (c && c.below !== undefined) need(isNum(c.below), `checkpoints[${i}].below must be a number`);
+    if (c && c.vx !== undefined) need(isNum(c.vx) && Math.abs(c.vx) <= P.MAX_SPEED, `checkpoints[${i}].vx must be a speed within ±${P.MAX_SPEED}`);
   }
   for (const [i, h] of (L.hazards || []).entries()) {
     need(h && isBox(h.box), `hazards[${i}].box must be [x0, y0, x1, y1]`);
@@ -118,7 +119,9 @@ export function compileLevel(L) {
   const checkpoints = [{ x: L.start[0], y: L.start[1], at: -Infinity }].concat(
     // In the order the ball reaches them (the file's order): a switchback passes every x
     // more than once, so `below` can hold a checkpoint back until the ball is low enough.
-    (L.checkpoints || []).map((c) => ({ x: c.x, y: c.y, at: c.at ?? c.x, below: c.below ?? null })),
+    // `vx` is the speed the ball respawns with, so a checkpoint before a kicker or a tall
+    // step hands back the run-up the ball had there instead of a standing start.
+    (L.checkpoints || []).map((c) => ({ x: c.x, y: c.y, at: c.at ?? c.x, below: c.below ?? null, vx: c.vx ?? null })),
   );
 
   let x0 = Infinity;

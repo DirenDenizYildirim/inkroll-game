@@ -53,7 +53,7 @@ export class World {
     const lv = this.level;
     const c = lv.checkpoints[cp];
     this.cp = cp;
-    this.ball = { x: c.x, y: c.y + R, vx: P.START_VX, vy: 0 };
+    this.ball = { x: c.x, y: c.y + R, vx: c.vx ?? P.START_VX, vy: 0 };
     this.prevBall = { x: this.ball.x, y: this.ball.y };
     this.inContact = true;
     this.sinceContact = 0;

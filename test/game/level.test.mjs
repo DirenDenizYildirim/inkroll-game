@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { compileLevel, validateLevel } from '../../src/level.js';
 import { Run, replay, DEAD_FRAMES } from '../../src/run.js';
+import { P } from '../../engine/params.js';
 
 const read = (id) => JSON.parse(readFileSync(new URL(`../../levels/${id}.json`, import.meta.url), 'utf8'));
 
@@ -172,4 +173,16 @@ test('a "back" input gives up like a fall: respawn at the last checkpoint, and i
   assert.equal(again.falls, 1);
   assert.equal(again.world.ball.x, run.world.ball.x);
   assert.equal(again.world.ball.y, run.world.ball.y);
+});
+
+test('a checkpoint with `vx` respawns the hero rolling at that speed; others at the start speed', () => {
+  const L = sample({ terrain: [{ surface: [[0, 1], [30, 1]] }], hazards: [], checkpoints: [{ x: 4, y: 1, vx: 5.5 }, { x: 8, y: 1, vx: -1 }], start: [0.5, 1] });
+  const lv = compileLevel(L);
+  assert.deepEqual(lv.checkpoints.map((c) => c.vx ?? null), [null, 5.5, -1]);
+  const run = new Run(lv);
+  for (const cp of [0, 1, 2]) {
+    run.world.reset(cp);
+    assert.equal(run.world.ball.vx, [P.START_VX, 5.5, -1][cp]);
+  }
+  assert.ok(validateLevel(sample({ checkpoints: [{ x: 4, y: 1, vx: 99 }] })).some((p) => /vx/.test(p)), 'a speed past MAX_SPEED is refused');
 });
