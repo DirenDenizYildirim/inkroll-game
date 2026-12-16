@@ -47,7 +47,8 @@ export class Run {
     return this.got.filter(Boolean).length;
   }
 
-  // ev: ['d', x, y] pen down | ['m', x, y] pen move | ['u'] pen up | ['dash']
+  // ev: ['d', x, y] pen down | ['m', x, y] pen move | ['u'] pen up | ['dash'] |
+  //     ['back'] give up and go back to the last checkpoint (counted as a fall)
   input(ev) {
     if (this.finished) return;
     const e = ev.length === 3 ? [ev[0], mm(ev[1]), mm(ev[2])] : [ev[0]];
@@ -57,6 +58,7 @@ export class Run {
     else if (e[0] === 'm') w.penMove(e[1], e[2]);
     else if (e[0] === 'u') w.penUp();
     else if (e[0] === 'dash') w.requestDash();
+    else if (e[0] === 'back') this.giveUp = true;
   }
 
   // While the world is not stepping, the previous-frame positions the renderer
@@ -87,10 +89,18 @@ export class Run {
       return;
     }
     if (this.hold > 0) {
+      this.giveUp = false;
       this.hold--;
       return;
     }
-    w.step();
+    if (this.giveUp) {
+      // the hero is stuck (or the player wants another go): the same as a fall
+      this.giveUp = false;
+      w.status = 'dead';
+      w.cause = 'back';
+      w.deaths++;
+      w.events.push({ type: 'death', cause: 'back' });
+    } else w.step();
     for (const ev of w.events) {
       this.events.push(ev);
       if (ev.type === 'death') {

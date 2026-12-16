@@ -155,3 +155,21 @@ test('a checkpoint with `below` waits until the ball is also low enough; checkpo
   assert.ok(firstAt, 'checkpoint 1 was reached');
   assert.ok(firstAt.y <= 1 && firstAt.x > 4, `held back until below y=1 (got ${firstAt.x.toFixed(2)}, ${firstAt.y.toFixed(2)})`);
 });
+
+test('a "back" input gives up like a fall: respawn at the last checkpoint, and it replays', () => {
+  // a valley the hero cannot leave without a dash: it rolls to the bottom and stays
+  const L = sample({ terrain: [{ surface: [[0, 1], [2, 1], [5, 0], [8, 1], [9, 3]] }], hazards: [], checkpoints: [{ x: 2.5, y: 0.8 }], start: [0.5, 1] });
+  const lv = compileLevel(L);
+  const run = new Run(lv);
+  while (run.frame < 60 * 6) {
+    if (run.frame === 60 * 5) run.input(['back']);
+    run.step();
+    run.events.length = 0;
+  }
+  assert.equal(run.falls, 1);
+  assert.equal(run.world.cp, 1);
+  const again = replay(lv, run.inputs, { maxFrames: run.frame });
+  assert.equal(again.falls, 1);
+  assert.equal(again.world.ball.x, run.world.ball.x);
+  assert.equal(again.world.ball.y, run.world.ball.y);
+});

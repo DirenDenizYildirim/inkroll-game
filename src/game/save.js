@@ -9,7 +9,7 @@ export const DEFAULT_SETTINGS = {
   relaxed: false, // play at 75 % speed
   hints: false, // always show the designer's hint lines
   reduceMotion: false,
-  keys: { dash: ['Space'], restart: ['KeyR'], pause: ['Escape', 'KeyP'] },
+  keys: { dash: ['Space'], restart: ['KeyR'], back: ['Backspace'], pause: ['Escape', 'KeyP'] },
 };
 
 function blank() {

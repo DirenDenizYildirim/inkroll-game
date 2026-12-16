@@ -5,6 +5,7 @@
 export const DEFAULT_KEYS = {
   dash: ['Space'],
   restart: ['KeyR'],
+  back: ['Backspace'],
   pause: ['Escape', 'KeyP'],
 };
 

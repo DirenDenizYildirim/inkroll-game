@@ -21,6 +21,7 @@ Design notes are in [`docs/WORLD1.md`](docs/WORLD1.md) and choices in
 |---|---|---|---|
 | Draw ink | press and drag | drag one finger | — |
 | Dash | right-click | second finger, or the DASH button | Space |
+| Back to the last checkpoint | — | pause menu | Backspace |
 | Restart | — | pause menu | R |
 | Pause | ‖ button | ‖ button | Esc or P |
 

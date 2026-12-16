@@ -233,3 +233,10 @@ scripts rather than clicked point by point, and each level is then tuned with th
 window, `tools/difficulty.mjs` and `tools/sloppy.mjs`. The level JSON is the source of
 truth and opens in the editor like any other. Nothing is generated at run time or from
 a seed.
+
+**34. A stuck hero can go back to its checkpoint.** A ramp drawn too short leaves the
+hero resting against a step it cannot climb, and with no slope behind it nothing will
+move it again. Restarting the whole level for that is out of proportion. A "back" input
+(Backspace, remappable, and "Last checkpoint" in the pause menu) ends the attempt the way
+a fall does: the same respawn delay, counted as a fall (so it brings the hint line
+nearer), and recorded in the input stream, so replays stay exact.
