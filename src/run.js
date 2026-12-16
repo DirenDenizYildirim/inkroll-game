@@ -12,6 +12,11 @@ import { World } from '../engine/world.js';
 export const DEAD_FRAMES = Math.round(FEEL.RESPAWN_DELAY * P.PHYSICS_HZ);
 export const HOLD_FRAMES = Math.round(FEEL.RESPAWN_HOLD * P.PHYSICS_HZ);
 export const PICKUP_RADIUS = 0.2;
+// A stroke that starts just above the ground starts on it.  A hand puts the pen down a
+// few pixels high as often as low, and a line beginning 4 cm above the floor is a lip the
+// hero hits rather than a ramp it rolls onto: it pops into the air and loses a third of
+// its speed.  Only the first point moves; the input is recorded raw, so replays agree.
+export const PEN_SETTLE = 0.08;
 
 const mm = (v) => Math.round(v * 1000) / 1000;
 
@@ -54,7 +59,7 @@ export class Run {
     const e = ev.length === 3 ? [ev[0], mm(ev[1]), mm(ev[2])] : [ev[0]];
     this.inputs.push([this.frame, ...e]);
     const w = this.world;
-    if (e[0] === 'd') w.penDown(e[1], e[2]);
+    if (e[0] === 'd') w.penDown(...settlePen(this.level, e[1], e[2]));
     else if (e[0] === 'm') w.penMove(e[1], e[2]);
     else if (e[0] === 'u') w.penUp();
     else if (e[0] === 'dash') w.requestDash();
@@ -137,4 +142,31 @@ export function replay(level, inputs, { maxFrames = 60 * 600 } = {}) {
     run.events.length = 0;
   }
   return run;
+}
+
+function insideSolid(level, x, y) {
+  for (const b of level.bodies) {
+    const p = b.pts;
+    let inside = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const [xi, yi] = p[i];
+      const [xj, yj] = p[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    if (inside) return true;
+  }
+  return false;
+}
+
+// The pen point moved onto a ground top at most PEN_SETTLE below it, if there is one.
+export function settlePen(level, x, y) {
+  if (insideSolid(level, x, y)) return [x, y];
+  let best = null;
+  for (const [ax, ay, bx, by] of level.segments) {
+    if (ax === bx || x < Math.min(ax, bx) || x > Math.max(ax, bx)) continue;
+    const yy = ay + ((by - ay) * (x - ax)) / (bx - ax);
+    if (yy <= y && yy >= y - PEN_SETTLE && (best === null || yy > best)) best = yy;
+  }
+  if (best === null || !insideSolid(level, x, best - 0.01)) return [x, y];
+  return [x, Math.round(best * 1000) / 1000];
 }

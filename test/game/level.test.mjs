@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { compileLevel, validateLevel } from '../../src/level.js';
-import { Run, replay, DEAD_FRAMES } from '../../src/run.js';
+import { Run, replay, DEAD_FRAMES, settlePen, PEN_SETTLE } from '../../src/run.js';
 import { P } from '../../engine/params.js';
 
 const read = (id) => JSON.parse(readFileSync(new URL(`../../levels/${id}.json`, import.meta.url), 'utf8'));
@@ -185,4 +185,19 @@ test('a checkpoint with `vx` respawns the hero rolling at that speed; others at 
     assert.equal(run.world.ball.vx, [P.START_VX, 5.5, -1][cp]);
   }
   assert.ok(validateLevel(sample({ checkpoints: [{ x: 4, y: 1, vx: 99 }] })).some((p) => /vx/.test(p)), 'a speed past MAX_SPEED is refused');
+});
+
+test('a stroke started just above the ground starts on it; nothing else moves', () => {
+  // floor at y=1 from x=0 to 10; a block hanging with its underside at y=3
+  const L = sample({ terrain: [{ surface: [[0, 1], [10, 1]] }, { pts: [[4, 3], [6, 3], [6, 4], [4, 4]] }], hazards: [] });
+  const lv = compileLevel(L);
+  assert.deepEqual(settlePen(lv, 2, 1.05), [2, 1], 'a few centimetres above the floor: onto it');
+  assert.deepEqual(settlePen(lv, 2, 1 + PEN_SETTLE + 0.02), [2, 1 + PEN_SETTLE + 0.02], 'higher: left alone');
+  assert.deepEqual(settlePen(lv, 2, 0.95), [2, 0.95], 'inside the ground: left alone');
+  assert.deepEqual(settlePen(lv, 5, 2.97), [5, 2.97], 'just under a ceiling: not pulled up into it');
+  assert.deepEqual(settlePen(lv, 5, 4.05), [5, 4], 'on top of the block: onto it');
+  // the recorded input stays raw, so a replay settles it the same way
+  const run = new Run(lv);
+  run.input(['d', 2, 1.05]);
+  assert.deepEqual(run.inputs[0].slice(1), ['d', 2, 1.05]);
 });
