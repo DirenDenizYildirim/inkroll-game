@@ -200,3 +200,36 @@ HUD keeps plain borders: at small sizes the filter's one-pixel steps looked like
 glitches, and its numbers must stay sharp. The dashed focus ring appears only after
 keyboard use. Everything is generated at boot (`src/game/chrome.js`), so the build
 stays one offline file.
+
+**30. Room II is about stopping, and its brakes come in five kinds.** The brief's second
+element is "steep descents into low passages (brake with a wall)". With inelastic
+contact a drawn wall stops the hero dead, which makes the plain version almost too easy:
+any wall between the lip and the thorns works. So the room varies what a brake is
+rather than how precise it must be. There is a wall on a ledge (II.1–II.2), a wall in
+mid-air over a narrow ledge (II.3), a brake followed by a dash because the tank is too
+small to bridge (II.4), a roof that holds the hero under hanging thorns so it does not
+need braking at all (II.5), and the dash itself as a brake on a leg that rolls away from
+the goal (II.6). II.2 also has a drop where no brake is needed, so the player learns to
+read speed rather than draw a wall at every hole. Details in docs/WORLD2.md.
+
+**31. Guides and checkpoints can wait for a drop or a switchback.** In II.4 the pilot's
+dash must come after the drop into the passage, but the pilot fires on x, and it looks
+ahead 0.1 s, so at speed it dashed before the wall. II.6's middle leg rolls left, so x
+alone cannot place a checkpoint there: the hero passes every x on the first leg. Both
+take an optional `below: y`. A guide also takes `back: true`, which fires it when the
+hero rolls back to it from the right. Checkpoints now keep the file's order (every level
+already listed them left to right), and the pilot re-arms the guides it used since the
+checkpoint it respawns at, not every guide right of it. The physics core is untouched:
+these are level-file and game-layer fields.
+
+**32. Each room has its own music scale.** Room I's marimba wanders a major pentatonic
+in D at 86 bpm. Room II's uses hirajoshi on A (A B C E F) at 72 bpm, over A–F–C–E bass
+roots. The scale is a field of the mood, so later rooms can choose theirs.
+
+**33. How the levels are laid out.** The coordinates are chosen by hand, but curves
+(slopes, bumps, ski-jump kicks) are typed as a few parameters through small throwaway
+scripts rather than clicked point by point, and each level is then tuned with the pilot:
+`tools/solve.mjs --dry`, scans that slide one guide sideways or in time to measure its
+window, `tools/difficulty.mjs` and `tools/sloppy.mjs`. The level JSON is the source of
+truth and opens in the editor like any other. Nothing is generated at run time or from
+a seed.
