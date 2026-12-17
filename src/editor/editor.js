@@ -35,13 +35,15 @@ const TOOLS = [
   ['thorns', 'Thorns', 'H', 'Drag a box, usually across the bottom of a pit (or click for a standard one). O turns a selected bed: up, right, down, left.'],
   ['burr', 'Burr', 'F', 'Click where the burr hangs, then click the x that triggers its drop.'],
   ['wind', 'Wind', 'A', 'Drag the box where the wind blows (or click for a standard one). O turns a selected wind; set force and gust in the selection box.'],
+  ['switch', 'Switch', 'X', 'Drag the box the hero, a burr or ink presses (or click for a plate on the ground). Set hold (seconds it stays on) in the selection box.'],
+  ['door', 'Door', 'D', 'Drag the door box (or click for a standard gate). It is worked by the selected switch, or the last one placed; edit switches and closes in the selection box.'],
   ['guide', 'Guide', 'L', 'Click the stroke a player should draw; Enter to finish. Edit at / dash / show in the selection box.'],
 ];
 const TOOL_KEYS = Object.fromEntries(TOOLS.map(([id, , k]) => [`Key${k}`, id]));
 const COL = {
   bg: '#F7F1E3', grid: 'rgba(28,24,20,0.07)', grid5: 'rgba(28,24,20,0.16)', body: 'rgba(28,24,20,0.82)', edge: '#1C1814',
   sel: '#E08A1E', hover: '#3F7FBF', thorns: '#B0306A', goal: '#2F7D4F', cp: '#2F5E9E', seed: '#8A6D1E',
-  burr: '#5C3F8F', wind: '#2F7F86', guide: '#E0442A', kill: '#B0306A', draft: '#3F7FBF', trace: '#2F5E9E',
+  burr: '#5C3F8F', wind: '#2F7F86', switch: '#9A5A12', door: '#6B4A2B', guide: '#E0442A', kill: '#B0306A', draft: '#3F7FBF', trace: '#2F5E9E',
 };
 
 // ---- state ----------------------------------------------------------------------------
@@ -321,6 +323,7 @@ function handles() {
   (L.hazards || []).forEach((h, i) => out.push({ kind: 'hazards', i, part: 0, p: [h.box[0], h.box[1]] }, { kind: 'hazards', i, part: 1, p: [h.box[2], h.box[3]] }));
   (L.fallers || []).forEach((f, i) => out.push({ kind: 'fallers', i, part: 'spawn', p: [f.x, f.y] }, { kind: 'fallers', i, part: 'trigger', p: [f.trigger, f.y - 1] }));
   (L.winds || []).forEach((w, i) => out.push({ kind: 'winds', i, part: 0, p: [w.box[0], w.box[1]] }, { kind: 'winds', i, part: 1, p: [w.box[2], w.box[3]] }));
+  for (const kind of ['switches', 'doors']) (L[kind] || []).forEach((w, i) => out.push({ kind, i, part: 0, p: [w.box[0], w.box[1]] }, { kind, i, part: 1, p: [w.box[2], w.box[3]] }));
   (L.guides || []).forEach((g, i) => {
     (g.pts || []).forEach((p, v) => out.push({ kind: 'guides', i, part: v, p }));
     out.push({ kind: 'guides', i, part: 'at', p: [guideAt(g), (g.pts ? g.pts[0][1] : 0) + 1.2] });
@@ -385,6 +388,8 @@ function pick(p) {
   for (const [i, f] of (L.fallers || []).entries()) if (Math.hypot(f.x - p[0], f.y - p[1]) < P.FALLER_RADIUS) return { kind: 'fallers', i, part: 'spawn' };
   if (inBox(p, L.goal)) return { kind: 'goal', part: 'body' };
   for (const [i, h] of (L.hazards || []).entries()) if (inBox(p, h.box)) return { kind: 'hazards', i, part: 'body' };
+  for (const [i, w] of (L.switches || []).entries()) if (inBox(p, w.box)) return { kind: 'switches', i, part: 'body' };
+  for (const [i, d] of (L.doors || []).entries()) if (inBox(p, d.box)) return { kind: 'doors', i, part: 'body' };
   for (const [i, w] of (L.winds || []).entries()) if (inBox(p, w.box)) return { kind: 'winds', i, part: 'body' };
   for (let i = L.terrain.length - 1; i >= 0; i--) {
     const o = outline(L.terrain[i]);
@@ -412,7 +417,7 @@ function moveTo(s, orig, p, d) {
     if (s.part === null) t[key] = orig[key].map(sh);
     else t[key][s.part] = p;
   } else if (s.kind === 'start') L.start = p;
-  else if (s.kind === 'goal' || s.kind === 'hazards' || s.kind === 'winds') {
+  else if (s.kind === 'goal' || s.kind === 'hazards' || s.kind === 'winds' || s.kind === 'switches' || s.kind === 'doors') {
     const box = s.kind === 'goal' ? orig : orig.box;
     let nb;
     if (s.part === 'body') nb = [...sh([box[0], box[1]]), ...sh([box[2], box[3]])];
@@ -456,6 +461,8 @@ function normaliseBoxes() {
   L.goal = n(L.goal);
   for (const h of L.hazards || []) h.box = n(h.box);
   for (const w of L.winds || []) w.box = n(w.box);
+  for (const w of L.switches || []) w.box = n(w.box);
+  for (const d of L.doors || []) d.box = n(d.box);
 }
 
 function removeSelection() {
@@ -472,6 +479,10 @@ function removeSelection() {
       const g = L.guides[s.i];
       if (g.pts.length > 2) g.pts.splice(s.part, 1);
       else L.guides.splice(s.i, 1);
+    } else if (s.kind === 'switches') {
+      // the doors it worked forget it, and later switches move down one
+      L.switches.splice(s.i, 1);
+      for (const d of L.doors || []) d.switches = d.switches.filter((k) => k !== s.i).map((k) => (k > s.i ? k - 1 : k));
     } else L[s.kind].splice(s.i, 1);
   }, { preview: true });
   sel = null;
@@ -606,7 +617,8 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
   if (e.button !== 0) return;
-  if (tool === 'goal' || tool === 'thorns' || tool === 'wind') {
+  if (tool === 'goal' || tool === 'thorns' || tool === 'wind' || tool === 'switch' || tool === 'door') {
+    if (tool === 'door' && !(L.switches || []).length) return toast('Place a switch first: a door is worked by one');
     draft = { kind: 'box', for: tool, a: snapPt(p), b: snapPt(p) };
     return;
   }
@@ -662,17 +674,21 @@ canvas.addEventListener('pointerup', (e) => {
   if (draft && draft.kind === 'box') {
     const { a, b } = draft;
     const tiny = Math.abs(a[0] - b[0]) < 0.1 || Math.abs(a[1] - b[1]) < 0.1;
-    const std = { goal: [0.8, 1.05], thorns: [1, 0.5], wind: [4, 3] }[draft.for];
+    const std = { goal: [0.8, 1.05], thorns: [1, 0.5], wind: [4, 3], switch: [1, 0.12], door: [0.35, 2.2] }[draft.for];
     const box = tiny ? [a[0], a[1], rnd(a[0] + std[0]), rnd(a[1] + std[1])] : [a[0], a[1], b[0], b[1]];
     const kind = draft.for;
     draft = null;
+    const by = sel && sel.kind === 'switches' ? sel.i : (L.switches || []).length - 1;
     change(() => {
       if (kind === 'goal') L.goal = box;
       else if (kind === 'wind') (L.winds = L.winds || []).push({ box, force: [3, 0] });
+      else if (kind === 'switch') (L.switches = L.switches || []).push({ box });
+      else if (kind === 'door') (L.doors = L.doors || []).push({ box, switches: [by] });
       else (L.hazards = L.hazards || []).push({ box });
       normaliseBoxes();
     }, { preview: true });
-    sel = kind === 'goal' ? { kind: 'goal', part: 'body' } : kind === 'wind' ? { kind: 'winds', i: L.winds.length - 1, part: 'body' } : { kind: 'hazards', i: L.hazards.length - 1, part: 'body' };
+    const list = { goal: null, wind: 'winds', switch: 'switches', door: 'doors', thorns: 'hazards' }[kind];
+    sel = list ? { kind: list, i: L[list].length - 1, part: 'body' } : { kind: 'goal', part: 'body' };
     updatePanel();
     return;
   }
@@ -958,6 +974,36 @@ function draw() {
     }
     const g = w.gust;
     label([x0, y1], `wind ${f.toFixed(1)}${g ? ` · gust ${g.on}/${g.period} s${g.phase ? ` +${g.phase}` : ''}` : ''}`, COL.wind, 2, -4);
+  });
+
+  // switches and doors, with a dashed line from each door to the switches that work it
+  (L.doors || []).forEach((d, i) => {
+    const [x0, y0, x1, y1] = d.box;
+    const on = sel && sel.kind === 'doors' && sel.i === i;
+    ctx.fillStyle = d.closes ? 'rgba(107,74,43,0.12)' : 'rgba(107,74,43,0.45)';
+    ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.strokeStyle = on ? COL.sel : COL.door;
+    ctx.lineWidth = (on ? 2.5 : 1.5) * px;
+    if (d.closes) ctx.setLineDash([5 * px, 3 * px]);
+    ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.setLineDash([3 * px, 4 * px]);
+    ctx.lineWidth = 1 * px;
+    for (const k of d.switches || []) {
+      const w = (L.switches || [])[k];
+      if (w) line([(x0 + x1) / 2, (y0 + y1) / 2], [(w.box[0] + w.box[2]) / 2, (w.box[1] + w.box[3]) / 2]);
+    }
+    ctx.setLineDash([]);
+    label([x0, y1], `door ${i} ← ${(d.switches || []).join(', ')}${d.closes ? ' · closes' : ''}`, COL.door, 2, -4);
+  });
+  (L.switches || []).forEach((w, i) => {
+    const [x0, y0, x1, y1] = w.box;
+    const on = sel && sel.kind === 'switches' && sel.i === i;
+    ctx.fillStyle = 'rgba(154,90,18,0.25)';
+    ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.strokeStyle = on ? COL.sel : COL.switch;
+    ctx.lineWidth = (on ? 2.5 : 1.5) * px;
+    ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    label([x0, y1], `switch ${i}${w.hold ? ` · hold ${w.hold} s` : ''}`, COL.switch, 2, -4);
   });
 
   // goal

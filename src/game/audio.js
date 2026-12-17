@@ -180,6 +180,23 @@ export class Sound {
       case 'faller-land':
         this.tone(90, { peak: 0.25, decay: 0.15, glide: 60 });
         break;
+      case 'switch':
+        // a latch: a bright click on, a softer one off
+        if (ev.on) {
+          this.woodblock(1500, { peak: 0.14 });
+          this.tone(2600, { type: 'triangle', peak: 0.04, decay: 0.05 });
+        } else this.woodblock(1050, { peak: 0.08 });
+        break;
+      case 'door':
+        // a shutter: open slides, shut lands
+        if (ev.open) {
+          this.hiss({ f: 300, sweep: 750, q: 1.2, a: 0.02, peak: 0.18, decay: 0.22 });
+          this.tone(110, { peak: 0.12, decay: 0.2, glide: 165 });
+        } else {
+          this.tone(85, { peak: 0.3, decay: 0.15, glide: 55 });
+          this.hiss({ f: 700, q: 1.5, peak: 0.12, decay: 0.05 });
+        }
+        break;
       case 'gust': {
         // a breath of noise swelling and falling, quieter the further off the gust is
         const k = Math.max(0, 1 - ev.d / 14);

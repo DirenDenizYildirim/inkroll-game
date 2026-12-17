@@ -6,7 +6,7 @@ import { FALLER_ACTIVE, FALLER_PENDING, windState } from '../../engine/world.js'
 import { PAPER } from './print.js';
 import { renderPlate } from './backdrops/index.js';
 import { terrainMarks, TileCache, TILE } from './terrain.js';
-import { drawHero, drawInk, drawSeed, drawBurr, drawThread, drawDropLine, drawCheckpoint, drawGuide, drawPen, drawDashMark, drawWind } from './actors.js';
+import { drawHero, drawInk, drawSeed, drawBurr, drawThread, drawDropLine, drawCheckpoint, drawGuide, drawPen, drawDashMark, drawWind, drawDoor, drawSwitch } from './actors.js';
 import { Effects } from './fx.js';
 
 const R = P.BALL_RADIUS;
@@ -41,6 +41,10 @@ export class SceneRenderer {
     this.lastHeroX = null;
     // where each hanging burr would land, for its dotted drop line
     this.dropTo = level.fallers.map((f) => groundBelow(level, f.spawn[0], f.spawn[1]));
+    // doors as drawn (1 shut, 0 open), easing toward the world's state; each switch's signs
+    this.doorShut = (level.doors || []).map((d) => (d.closes ? 0 : 1));
+    this.switchSigns = (level.switches || []).map((_, i) =>
+      (level.doors || []).flatMap((d, k) => (d.switches.includes(i) ? [[k, d.closes]] : [])));
   }
 
   resize(w, h, dpr) {
@@ -57,6 +61,7 @@ export class SceneRenderer {
   resetRun() {
     this.fx.clear();
     this.raised = this.level.checkpoints.map((_, i) => (i === 0 ? 1 : 0));
+    this.doorShut = (this.level.doors || []).map((d) => (d.closes ? 0 : 1));
     this.lastHeroX = null;
   }
 
@@ -124,6 +129,19 @@ export class SceneRenderer {
 
     // wind, behind everything that moves
     (lv.winds || []).forEach((w, i) => drawWind(c, w, i, this.time, windState(w, world.frame)));
+
+    // doors and switches
+    (lv.doors || []).forEach((d, i) => {
+      const target = world.doorOpen[i] ? 0 : 1;
+      this.doorShut[i] += (target - this.doorShut[i]) * Math.min(1, dt * 14);
+      if (Math.abs(target - this.doorShut[i]) < 0.01 || !dt) this.doorShut[i] = target;
+      drawDoor(c, d, this.doorShut[i], i);
+    });
+    (lv.switches || []).forEach((w, i) => {
+      const on = world.switchOn[i];
+      const left = on && w.hold > 0 ? world.switchLeft[i] / w.hold : 0;
+      drawSwitch(c, w, on, left, this.switchSigns[i]);
+    });
 
     // guides the player is being shown
     for (const gi of ui.guides || []) {

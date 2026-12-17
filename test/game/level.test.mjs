@@ -283,3 +283,58 @@ test('wind pushes the hero and burrs inside its box only; a gust blows on its ow
   const bad = validateLevel(flat({ winds: [{ box: [3, 0, 1, 2], force: [40, 0], gust: { period: 1, on: 2 } }] }));
   assert.equal(bad.length, 3, bad.join('\n'));
 });
+
+test('switches and doors: the hero, ink or a burr holds a switch on; a door opens while it is on and never shuts on the hero', () => {
+  const flat = (extra) => sample({
+    terrain: [{ surface: [[0, 1], [40, 1]] }], hazards: [], checkpoints: [], start: [7, 1], goal: [38, 0.8, 39, 2.4], ...extra,
+  });
+  const play = (L, frames, inputs = []) => {
+    const run = new Run(compileLevel(L));
+    const log = [];
+    for (let f = 0; f < frames; f++) {
+      for (const [at, ev] of inputs) if (at === f) run.input(ev);
+      run.step();
+      for (const e of run.events) if (e.type === 'door' || e.type === 'switch') log.push([run.frame, e.type, e.i, e.type === 'door' ? e.open : e.on]);
+      run.events.length = 0;
+    }
+    return { run, log };
+  };
+  const gate = { box: [12, 1, 12.4, 3], switches: [0] };
+  // no switch pressed: the closed gate stops the hero
+  const shut = play(flat({ switches: [{ box: [30, 1, 31, 1.1] }], doors: [gate] }), 60 * 8).run;
+  assert.ok(shut.world.ball.x < 12 - P.BALL_RADIUS + 0.01, `stopped at the gate (x=${shut.world.ball.x})`);
+  // a plate on the road with a 6 s hold opens it, and it shuts again once the hold runs out
+  const held = play(flat({ switches: [{ box: [8, 1, 9, 1.1], hold: 6 }], doors: [gate] }), 60 * 14);
+  assert.ok(held.run.world.ball.x > 13, `through the gate (x=${held.run.world.ball.x})`);
+  assert.deepEqual(held.log.map((e) => e.slice(1)), [['switch', 0, true], ['door', 0, true], ['switch', 0, false], ['door', 0, false]]);
+  const [on, , off] = held.log;
+  assert.ok(off[0] - on[0] > 6 * 60 && off[0] - on[0] < 8 * 60, `off 6 s after the hero left the plate (${off[0] - on[0]} frames after it got on)`);
+  // no hold: the gate would shut as soon as the hero leaves the plate, but waits until the hero is clear of it
+  const quick = play(flat({ switches: [{ box: [11.5, 1, 11.9, 1.1] }], doors: [gate] }), 60 * 10);
+  assert.ok(quick.run.world.ball.x > 13, 'not shut on the hero');
+  const closed = quick.log.find((e) => e[1] === 'door' && e[3] === false);
+  assert.ok(closed, 'shut behind the hero');
+  // ink drawn across a switch out of reach holds it until the ink fades
+  const inked = play(flat({ switches: [{ box: [9, 4, 9.4, 4.4] }], doors: [gate] }), 60 * 8,
+    [[0, ['d', 8.5, 4.2]], [1, ['m', 9.2, 4.2]], [2, ['m', 9.9, 4.2]], [3, ['u']]]);
+  const opened = inked.log.find((e) => e[1] === 'door' && e[3]);
+  const inkShut = inked.log.find((e) => e[1] === 'door' && !e[3]);
+  assert.ok(opened && opened[0] < 5, 'opened by the ink');
+  assert.ok(inkShut && Math.abs(inkShut[0] - 3 * 60) < 5, `shut when the ink faded (frame ${inkShut && inkShut[0]})`);
+  // a burr resting on a plate holds it on for good
+  const burr = play(flat({ switches: [{ box: [20, 1, 21, 1.1] }], doors: [{ ...gate, box: [25, 1, 25.4, 3] }], fallers: [{ trigger: 0, x: 20.5, y: 3 }] }), 60 * 4);
+  assert.ok(burr.run.world.doorOpen[0] && burr.run.world.switchOn[0], 'the burr keeps the door open');
+  // `closes`: open until a switch is on
+  const trap = play(flat({ switches: [{ box: [8, 1, 9, 1.1] }], doors: [{ ...gate, closes: true }] }), 60 * 2);
+  assert.equal(trap.log[0][1], 'switch');
+  assert.deepEqual(trap.log.slice(0, 2).map((e) => e.slice(1)), [['switch', 0, true], ['door', 0, false]]);
+  // a respawn starts the switches and doors again
+  const w = held.run.world;
+  w.switchOn[0] = true;
+  w.doorOpen[0] = true;
+  w.reset(0);
+  assert.deepEqual([w.switchOn[0], w.doorOpen[0]], [false, false]);
+  // validation
+  const bad = validateLevel(flat({ switches: [{ box: [1, 1, 0, 2], hold: -1 }], doors: [{ box: [3, 0, 4, 2], switches: [1], closes: 'yes' }] }));
+  assert.equal(bad.length, 4, bad.join('\n'));
+});

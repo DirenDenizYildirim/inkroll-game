@@ -364,3 +364,19 @@ room's answer. Four layout rules came out of the drafts:
 
 V.7's steam column has a fast line through it as well as the slow ride. The recorded
 solution and par take the fast line. Details in docs/WORLD5.md.
+
+**47. Switches and doors: a switch is pressed by anything solid that moves.** Room VI's
+element pairs switches with doors. A switch is a sensor box. It is on while the hero, a
+burr or a piece of ink touches it, and for `hold` seconds after. A door is a solid box
+that is open while any of its switches is on, or with `closes`, shut while one is on.
+One rule covers several kinds of switch, so the format needs no switch types. A road
+plate with a hold is a timed switch. Ink drawn across a switch out of reach holds it for
+the ink's three seconds, which gives the drawing verb a new use. A burr that comes to
+rest on a plate holds it for good. The state updates once a frame, before the colliders
+are built. A closed door adds four linked segments, like a terrain outline, so the contact
+model and its constants are untouched. A door never shuts on the hero or a burr: it waits
+until they are clear, because a solid appearing around a body has no answer in the
+contact model. Doors and switches start every life as the level sets them, so a retry
+meets the same room. The link between a door and its switches is shown by a carved sign,
+a shape rather than a colour, so it stays readable to colour-blind players. Physics opens
+and shuts a door at once, and the drawing eases it over about a tenth of a second.

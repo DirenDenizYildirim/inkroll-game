@@ -83,6 +83,16 @@ export function validateLevel(L) {
         `winds[${i}].gust needs period > on > 0, and phase a number if given`);
     }
   }
+  for (const [i, w] of (L.switches || []).entries()) {
+    need(w && isBox(w.box), `switches[${i}].box must be [x0, y0, x1, y1]`);
+    if (w && w.hold !== undefined) need(isNum(w.hold) && w.hold >= 0, `switches[${i}].hold must be seconds, 0 or more`);
+  }
+  for (const [i, d] of (L.doors || []).entries()) {
+    need(d && isBox(d.box), `doors[${i}].box must be [x0, y0, x1, y1]`);
+    need(d && Array.isArray(d.switches) && d.switches.length > 0 && d.switches.every((k) => Number.isInteger(k) && k >= 0 && k < (L.switches || []).length),
+      `doors[${i}].switches must list switches by index`);
+    if (d && d.closes !== undefined) need(typeof d.closes === 'boolean', `doors[${i}].closes must be true or false`);
+  }
   for (const [i, g] of (L.pickups || []).entries()) need(g && isNum(g.x) && isNum(g.y), `pickups[${i}] needs x and y`);
   for (const [i, g] of (L.guides || []).entries()) {
     need(g && (Array.isArray(g.pts) || g.dash), `guides[${i}] needs pts or dash`);
@@ -169,6 +179,8 @@ export function compileLevel(L) {
       lo: [w.box[0], w.box[1]], hi: [w.box[2], w.box[3]], ax: w.force[0], ay: w.force[1],
       period: w.gust ? w.gust.period : 0, on: w.gust ? w.gust.on : 0, phase: w.gust ? w.gust.phase || 0 : 0,
     })),
+    switches: (L.switches || []).map((w) => ({ lo: [w.box[0], w.box[1]], hi: [w.box[2], w.box[3]], hold: Math.round((w.hold || 0) * P.PHYSICS_HZ) })),
+    doors: (L.doors || []).map((d) => ({ lo: [d.box[0], d.box[1]], hi: [d.box[2], d.box[3]], switches: [...d.switches], closes: !!d.closes })),
     pickups: (L.pickups || []).map((g) => ({ x: g.x, y: g.y })),
     guides: (L.guides || []).map((g) => ({ at: g.at ?? (g.pts ? g.pts[0][0] - 1.5 : 0), pts: g.pts || null, dash: !!g.dash, show: g.show || 'falls', below: g.below ?? null, back: !!g.back })),
     goal: [...L.goal],

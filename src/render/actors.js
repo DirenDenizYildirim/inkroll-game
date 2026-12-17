@@ -424,3 +424,161 @@ export function drawWind(c, w, i, t, state) {
   }
   c.globalAlpha = 1;
 }
+
+// ---- switches and doors -----------------------------------------------------------------
+
+// The carved signs that pair a door with its switches: shape, not colour, carries the link.
+export function drawSign(c, x, y, s, k, fill) {
+  c.beginPath();
+  switch (k % 5) {
+    case 0:
+      c.arc(x, y, s, 0, Math.PI * 2);
+      break;
+    case 1:
+      c.rect(x - s * 0.85, y - s * 0.85, s * 1.7, s * 1.7);
+      break;
+    case 2:
+      c.moveTo(x, y + s * 1.05);
+      c.lineTo(x + s * 1.0, y - s * 0.7);
+      c.lineTo(x - s * 1.0, y - s * 0.7);
+      c.closePath();
+      break;
+    case 3:
+      c.moveTo(x, y + s * 1.1);
+      c.lineTo(x + s * 0.9, y);
+      c.lineTo(x, y - s * 1.1);
+      c.lineTo(x - s * 0.9, y);
+      c.closePath();
+      break;
+    default: {
+      const a = s * 0.32;
+      const b = s * 1.0;
+      c.moveTo(x - a, y + b);
+      c.lineTo(x + a, y + b);
+      c.lineTo(x + a, y + a);
+      c.lineTo(x + b, y + a);
+      c.lineTo(x + b, y - a);
+      c.lineTo(x + a, y - a);
+      c.lineTo(x + a, y - b);
+      c.lineTo(x - a, y - b);
+      c.lineTo(x - a, y - a);
+      c.lineTo(x - b, y - a);
+      c.lineTo(x - b, y + a);
+      c.lineTo(x - a, y + a);
+      c.closePath();
+    }
+  }
+  if (fill) c.fill();
+  else c.stroke();
+}
+
+// A door: a planked shutter with its sign carved in a roundel.  `shut` 0..1 is how much of it
+// is there (it lifts away upward if tall, slides right if long); open, only a dotted outline.
+export function drawDoor(c, d, shut, k) {
+  const [x0, y0] = d.lo;
+  const [x1, y1] = d.hi;
+  const W = x1 - x0;
+  const H = y1 - y0;
+  const tall = H >= W;
+  c.save();
+  // the doorway, always: dotted, so an open door shows where it will close
+  c.fillStyle = KEY;
+  c.globalAlpha = 0.55;
+  const dot = (ax, ay, bx, by) => {
+    const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 0.16));
+    for (let i = 0; i <= n; i++) c.fillRect(ax + ((bx - ax) * i) / n - 0.02, ay + ((by - ay) * i) / n - 0.02, 0.04, 0.04);
+  };
+  dot(x0, y0, x1, y0);
+  dot(x1, y0, x1, y1);
+  dot(x1, y1, x0, y1);
+  dot(x0, y1, x0, y0);
+  c.globalAlpha = 1;
+  if (shut > 0.01) {
+    const bx0 = tall ? x0 : x0 + W * (1 - shut);
+    const by0 = tall ? y0 + H * (1 - shut) : y0;
+    c.beginPath();
+    c.rect(bx0, by0, x1 - bx0, y1 - by0);
+    c.fillStyle = KEY;
+    c.fill();
+    c.clip();
+    // planks along the long side, iron bands across it
+    c.fillStyle = PAPER;
+    const along = tall ? W : H;
+    const n = Math.max(3, Math.round(along / 0.11));
+    for (let i = 1; i < n; i++) {
+      const u = (i / n) * along;
+      if (tall) gouge(c, x0 + u, y0 + 0.05, x0 + u, y1 - 0.05, 0.022);
+      else gouge(c, x0 + 0.05, y0 + u, x1 - 0.05, y0 + u, 0.022);
+    }
+    const span = tall ? H : W;
+    for (const f of [0.18, 0.82]) {
+      const v = f * span;
+      if (tall) gouge(c, x0 + 0.03, y0 + v, x1 - 0.03, y0 + v, 0.03);
+      else gouge(c, x0 + v, y0 + 0.03, x0 + v, y1 - 0.03, 0.03);
+    }
+    const s = Math.min(0.2, Math.min(W, H) * 0.32);
+    const cx = (x0 + x1) / 2;
+    const cy = (y0 + y1) / 2;
+    c.beginPath();
+    c.arc(cx, cy, s * 1.55, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = KEY;
+    drawSign(c, cx, cy, s * 0.8, k, true);
+  }
+  c.restore();
+}
+
+// A switch: a carved plate over its box, and a round tag on a stem above it showing the signs
+// of the doors it works (struck through for a door it shuts).  On, the plate is pressed and
+// the tag is inked; while a hold runs down, a ring around the tag shrinks with it.
+export function drawSwitch(c, w, on, left, signs) {
+  const [x0, y0] = w.lo;
+  const [x1, y1] = w.hi;
+  const cx = (x0 + x1) / 2;
+  const press = on ? Math.min(0.04, (y1 - y0) * 0.4) : 0;
+  c.save();
+  c.fillStyle = KEY;
+  c.fillRect(x0, y0, x1 - x0, y1 - y0 - press);
+  if (!on) {
+    c.fillStyle = PAPER;
+    const n = Math.max(1, Math.round((x1 - x0) / 0.18));
+    for (let i = 0; i < n; i++) {
+      const u = x0 + ((i + 0.5) / n) * (x1 - x0);
+      c.fillRect(u - 0.015, y0 + (y1 - y0) * 0.3, 0.03, (y1 - y0) * 0.4);
+    }
+  }
+  const ty = y1 + 0.42;
+  const r = 0.17;
+  c.fillStyle = KEY;
+  c.fillRect(cx - 0.02, y1 - press, 0.04, ty - r - y1 + press);
+  c.beginPath();
+  c.arc(cx, ty, r, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = on ? KEY : PAPER;
+  c.beginPath();
+  c.arc(cx, ty, r - 0.035, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = on ? PAPER : KEY;
+  c.strokeStyle = on ? PAPER : KEY;
+  c.lineWidth = 0.022;
+  const m = signs.length;
+  signs.forEach(([k, inverse], j) => {
+    const sx = cx + (m > 1 ? (j - (m - 1) / 2) * 0.13 : 0);
+    const ss = m > 1 ? 0.05 : 0.075;
+    drawSign(c, sx, ty, ss, k, true);
+    if (inverse) {
+      c.beginPath();
+      c.moveTo(sx - ss * 1.4, ty - ss * 1.4);
+      c.lineTo(sx + ss * 1.4, ty + ss * 1.4);
+      c.stroke();
+    }
+  });
+  if (left > 0 && left < 1) {
+    c.strokeStyle = KEY;
+    c.lineWidth = 0.035;
+    c.beginPath();
+    c.arc(cx, ty, r + 0.06, Math.PI / 2, Math.PI / 2 - left * Math.PI * 2, true);
+    c.stroke();
+  }
+  c.restore();
+}

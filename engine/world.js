@@ -28,6 +28,27 @@ export function windState(w, frame) {
   return t < w.on ? { on: true, left: w.on - t } : { on: false, left: w.period - t };
 }
 
+// Does the segment a-b touch the box lo-hi?  (Liang-Barsky clipping.)
+export function segHitsBox(ax, ay, bx, by, lo, hi) {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const clip = (p, q) => {
+    if (p === 0) return q >= 0;
+    const r = q / p;
+    if (p < 0) {
+      if (r > t1) return false;
+      if (r > t0) t0 = r;
+    } else {
+      if (r < t0) return false;
+      if (r < t1) t1 = r;
+    }
+    return true;
+  };
+  return clip(-dx, ax - lo[0]) && clip(dx, hi[0] - ax) && clip(-dy, ay - lo[1]) && clip(dy, hi[1] - ay);
+}
+
 function segDist2(px, py, ax, ay, bx, by) {
   const abx = bx - ax;
   const aby = by - ay;
@@ -98,6 +119,10 @@ export class World {
       }
     }
     this.blowing = [];
+    // Switches and doors (DECISIONS 47) start every life as the level sets them.
+    this.switchOn = (lv.switches || []).map(() => false);
+    this.switchLeft = (lv.switches || []).map(() => 0);
+    this.doorOpen = (lv.doors || []).map((d) => d.closes);
     this.status = 'play';
     this.cause = null;
     this.maxX = this.ball.x;
@@ -321,13 +346,27 @@ export class World {
       }
     }
 
-    // colliders: level segments (+ scenery faces), then live ink with polyline adjacency.
+    if (this.doorOpen.length || this.switchOn.length) this._switches();
+
+    // colliders: level segments (+ scenery faces), closed doors, then live ink with
+    // polyline adjacency.
     // A static segment may carry polyline links as [.., prev, next] (indices into the
     // static list, which are also its collider indices): authored terrain outlines use
     // the same joint rule as drawn strokes.  Benchmark segments have none.
     const col = this.col;
     col.clear();
     for (const s of this.static) col.add(s[0], s[1], s[2], s[3], s.length > 4 ? s[4] : -1, s.length > 5 ? s[5] : -1);
+    const doors = this.level.doors || [];
+    for (let i = 0; i < doors.length; i++) {
+      if (this.doorOpen[i]) continue;
+      const [x0, y0] = doors[i].lo;
+      const [x1, y1] = doors[i].hi;
+      const k = col.n; // a closed ring of four, linked like a terrain outline
+      col.add(x0, y0, x1, y0, k + 3, k + 1);
+      col.add(x1, y0, x1, y1, k, k + 2);
+      col.add(x1, y1, x0, y1, k + 1, k + 3);
+      col.add(x0, y1, x0, y0, k + 2, k);
+    }
     const segs = this.segs;
     for (const s of segs) s.idx = col.add(s.ax, s.ay, s.bx, s.by);
     for (const s of segs) {
@@ -456,6 +495,54 @@ export class World {
       this.status = 'timeout';
       this.emit('timeout');
     }
+  }
+
+  // Switches and doors, once a frame before the colliders are built.  A switch is on while
+  // the hero, a burr or a piece of ink touches its box, and for `hold` frames after.  A door
+  // is solid while closed; it opens while any of its switches is on (or, with `closes`,
+  // shuts while any is on).  A door never shuts on the hero or a burr: it waits until they
+  // are clear of it.
+  _switches() {
+    const lv = this.level;
+    const b = this.ball;
+    const sws = lv.switches || [];
+    for (let i = 0; i < sws.length; i++) {
+      const { lo, hi, hold } = sws[i];
+      let pressed = circleOverlapsBox(b.x, b.y, R, lo[0], lo[1], hi[0], hi[1]);
+      for (const f of this.fallers) {
+        if (pressed) break;
+        if (f.state === FALLER_ACTIVE) pressed = circleOverlapsBox(f.x, f.y, P.FALLER_RADIUS, lo[0], lo[1], hi[0], hi[1]);
+      }
+      for (const g of this.segs) {
+        if (pressed) break;
+        pressed = segHitsBox(g.ax, g.ay, g.bx, g.by, lo, hi);
+      }
+      if (pressed) this.switchLeft[i] = hold;
+      else if (this.switchLeft[i] > 0) this.switchLeft[i]--;
+      const on = pressed || this.switchLeft[i] > 0;
+      if (on !== this.switchOn[i]) {
+        this.switchOn[i] = on;
+        this.emit('switch', { i, on });
+      }
+    }
+    const doors = lv.doors || [];
+    for (let i = 0; i < doors.length; i++) {
+      const d = doors[i];
+      const active = d.switches.some((k) => this.switchOn[k]);
+      const open = d.closes ? !active : active;
+      if (open === this.doorOpen[i]) continue;
+      if (!open && this._inDoorway(d)) continue;
+      this.doorOpen[i] = open;
+      this.emit('door', { i, open });
+    }
+  }
+
+  _inDoorway(d) {
+    const [x0, y0] = d.lo;
+    const [x1, y1] = d.hi;
+    const m = 0.02;
+    if (circleOverlapsBox(this.ball.x, this.ball.y, R + m, x0, y0, x1, y1)) return true;
+    return this.fallers.some((f) => f.state === FALLER_ACTIVE && circleOverlapsBox(f.x, f.y, P.FALLER_RADIUS + m, x0, y0, x1, y1));
   }
 
   // Time on the clock, in seconds.
