@@ -36,3 +36,12 @@ test('levels open one after another', () => {
   assert.equal(c.next(a.id).id, b.id);
   assert.equal(c.next(c.order.at(-1).id), null);
 });
+
+test('"Open every level" opens every room and every plate at once', () => {
+  const c = new Campaign(index, files);
+  const s = new Save(store());
+  s.settings.openAll = true;
+  for (const e of [...c.order, ...c.bonus]) assert.equal(c.unlocked(e.id, s), true, e.id);
+  s.settings.openAll = false;
+  assert.equal(c.unlocked(c.order[1].id, s), false);
+});

@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS = {
   relaxed: false, // play at 75 % speed
   hints: false, // always show the designer's hint lines
   reduceMotion: false,
+  openAll: false, // every level open, without finishing the one before or gathering seeds
   keys: { dash: ['Space'], restart: ['KeyR'], back: ['Backspace'], pause: ['Escape', 'KeyP'] },
 };
 

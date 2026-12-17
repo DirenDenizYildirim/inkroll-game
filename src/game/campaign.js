@@ -75,6 +75,7 @@ export class Campaign {
   // A level is open when the one before it in the room is done; each room opens when the
   // previous room's last level is done.  Bonus levels open with seeds.
   unlocked(id, save) {
+    if (save.settings && save.settings.openAll) return true;
     const b = this.bonus.find((e) => e.id === id);
     if (b) return save.totalSeeds() >= b.needSeeds;
     const i = this.order.findIndex((e) => e.id === id);

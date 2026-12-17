@@ -575,6 +575,7 @@ export class App {
         keyRow('pause', 'Pause'),
         h('p', { class: 'hint' }, 'Right-click also dashes; on touch screens, a second finger or the DASH button.'),
         h('h3', {}, 'Progress'),
+        check('openAll', 'Open every level', 'Every room and every Print Room plate, without finishing the one before or gathering seeds.'),
         h('div', { class: 'row-setting' }, h('span', {}, 'Forget every seal and time'),
           this.btn('Reset', () => {
             if (confirm('Erase all progress? Settings are kept.')) this.save.reset();
