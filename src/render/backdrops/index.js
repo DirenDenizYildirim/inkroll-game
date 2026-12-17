@@ -15,9 +15,10 @@ import { TURNER_A } from './turner-a.js';
 import { TURNER_B } from './turner-b.js';
 import { VERMEER_B } from './vermeer-b.js';
 import { VERMEER_A } from './vermeer-a.js';
+import { PRINTS_B } from './prints-b.js';
 import { PRINTS_A } from './prints-a.js';
 
-export const BACKDROPS = { ...VAN_GOGH, ...VAN_GOGH_DAY, ...VAN_GOGH_NIGHT, ...HOKUSAI_A, ...HOKUSAI_B, ...CEZANNE_A, ...CEZANNE_B, ...BRUEGEL_A, ...BRUEGEL_B, ...TURNER_A, ...TURNER_B, ...VERMEER_B, ...VERMEER_A, ...PRINTS_A };
+export const BACKDROPS = { ...VAN_GOGH, ...VAN_GOGH_DAY, ...VAN_GOGH_NIGHT, ...HOKUSAI_A, ...HOKUSAI_B, ...CEZANNE_A, ...CEZANNE_B, ...BRUEGEL_A, ...BRUEGEL_B, ...TURNER_A, ...TURNER_B, ...VERMEER_B, ...VERMEER_A, ...PRINTS_B, ...PRINTS_A };
 
 // Paper wash over the painting: how far it is pushed back behind the playfield.
 export const WASH = 0.42;
