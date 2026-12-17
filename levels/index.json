@@ -97,5 +97,11 @@
       ]
     }
   ],
-  "bonus": []
+  "bonusRoom": { "room": "The Print Room", "artist": "Albrecht Dürer, Rembrandt van Rijn, Giovanni Battista Piranesi", "years": "1514–1761", "theme": "Opened by seeds" },
+  "bonus": [
+    { "id": "p-1", "seeds": 20 },
+    { "id": "p-2", "seeds": 40 },
+    { "id": "p-3", "seeds": 60 },
+    { "id": "p-4", "seeds": 80 }
+  ]
 }
