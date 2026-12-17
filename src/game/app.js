@@ -25,6 +25,8 @@ export const SUBTITLE = 'Artist\u2019s Proof';
 export const NAME = `${TITLE}: ${SUBTITLE}`;
 const READY_S = 1.4; // the level's title card, before the hero sets off
 const LABEL_DELAY_S = 1.1; // from touching the goal to the label
+const STUCK_R = 1.5; // m: a hero that stays this close to one spot ...
+const STUCK_S = 3; // s: ... for this long is stuck, and the HUD names the way back
 
 // One attempt at a level (or the title screen's demo).
 class Session {
@@ -46,6 +48,8 @@ class Session {
     this.snapCam = true;
     this.finishedAt = null;
     this.labelled = false;
+    this.anchor = null; // where the hero was when it last moved far (for the stuck hint)
+    this.stuck = 0;
     this.pen.down = false;
     this.app.scene.resetRun();
   }
@@ -73,6 +77,11 @@ class Session {
       if (ev.type === 'respawn') this.snapCam = true;
     }
     run.events.length = 0;
+    const b = run.world.ball;
+    if (!this.anchor || Math.hypot(b.x - this.anchor.x, b.y - this.anchor.y) > STUCK_R) {
+      this.anchor = { x: b.x, y: b.y };
+      this.stuck = 0;
+    } else this.stuck += 1 / 60;
   }
 
   draw(alpha, dt) {
@@ -157,6 +166,7 @@ export class App {
     this.hudPar = h('div', { class: 'par' });
     this.hudSeeds = h('div', { class: 'seeds' });
     this.hudLabel = h('div', { class: 'hud-label' });
+    this.hudStuck = h('div', { class: 'hud-stuck', role: 'status', hidden: true });
     const dashBtn = h('button', {
       class: 'dash-button',
       'aria-label': 'Dash',
@@ -175,6 +185,7 @@ export class App {
         this.hudSeeds,
         h('button', { class: 'pause-button', 'aria-label': 'Pause', onclick: () => this.pause() }, h('span'), h('span'))),
       this.hudLabel,
+      this.hudStuck,
       dashBtn,
     );
     const coarse = globalThis.matchMedia && matchMedia('(pointer: coarse)').matches;
@@ -246,6 +257,14 @@ export class App {
     this.hudTime.textContent = run.time.toFixed(1);
     this.hudPar.textContent = `par ${level.par}`;
     this.hudPar.classList.toggle('over', run.time > level.par);
+    const stuck = this.mode === 'play' && !run.finished && !this.session.demo && this.session.stuck > STUCK_S;
+    if (stuck !== !this.hudStuck.hidden) {
+      const touch = document.body.classList.contains('touch');
+      this.hudStuck.replaceChildren(...(touch
+        ? ['Stuck? Pause, then ', h('b', {}, 'Last checkpoint'), '.']
+        : ['Stuck? ', h('kbd', {}, keyName(this.save.settings.keys.back[0])), ' goes back to the last checkpoint.']));
+      this.hudStuck.hidden = !stuck;
+    }
     const got = run.got.map((g) => (g ? 1 : 0)).join('');
     if (this.hudSeeds.dataset.got !== got) {
       this.hudSeeds.dataset.got = got;

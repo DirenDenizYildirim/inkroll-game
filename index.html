@@ -156,6 +156,10 @@
   .pause-button span { width: 5px; height: 15px; background: var(--key); }
   .hud-label { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); font: italic 0.85rem var(--serif); color: var(--key);
     background: rgba(238,227,204,0.85); padding: 1px 10px; white-space: nowrap; }
+  .hud-stuck { position: absolute; left: 50%; top: max(76px, calc(env(safe-area-inset-top) + 64px)); transform: translateX(-50%);
+    font: 0.95rem var(--sans); color: var(--key); background: var(--paper); border: 2px solid var(--key); padding: 5px 14px;
+    white-space: nowrap; animation: drop-in .35s ease-out; }
+  .hud-stuck[hidden] { display: none; }
   .dash-button { display: none; position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom));
     width: 92px; height: 92px; border: 0; background: none; isolation: isolate; color: var(--key);
     font: 800 0.95rem var(--sans); letter-spacing: 0.08em; touch-action: none; }
