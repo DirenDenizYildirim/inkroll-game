@@ -438,6 +438,10 @@ Print Room. Notes in docs/PRINTS.md.
 - A new save starts with *Fewer effects* on if the system asks for reduced motion. The
   player can still change it. With it on, the wood chips, the bursts and the cards'
   drop-in are left out.
+- Settings has *Open every level*, off by default. It opens every room and every
+  Print Room plate without finishing the level before or gathering seeds. It is there
+  for players who want to try any level, and for playtesting. Seals and times still
+  need the run itself.
 - `tools/shots.mjs` opens the offline build itself. It shoots the title, gallery,
   settings, About, a completion card and every level with its guides playing, then lays
   them out on one contact sheet. A page error anywhere fails it. So the single-file

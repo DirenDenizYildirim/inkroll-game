@@ -45,7 +45,8 @@ Roly stays in one spot for a few seconds, the HUD names the key that goes back t
 last checkpoint.
 
 Seeds are the collectibles: three per level, placed where a bolder line goes. They open
-the Print Room's plates at 20, 40, 60 and 80 seeds.
+the Print Room's plates at 20, 40, 60 and 80 seeds. To try any level at once, turn on
+*Open every level* under Settings › Progress.
 
 Settings also offer relaxed speed (75 %), always-visible hint lines and fewer effects.
 Hazards are told apart by shape and carved stripes, never by colour alone.
