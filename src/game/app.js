@@ -215,6 +215,7 @@ export class App {
     if (id) return this.devPlay(id, params);
     if (params.get('screen') === 'gallery') return this.showGallery();
     if (params.get('screen') === 'settings') return this.showSettings(() => this.showTitle());
+    if (params.get('screen') === 'about') return this.showAbout();
     this.showTitle();
   }
 
@@ -590,7 +591,7 @@ export class App {
         h('h2', {}, NAME),
         h('p', {}, 'A pill bug rolls through a gallery of woodcuts. You cannot steer it: you can only lay short-lived lines of red ink in its way, and give it a push.'),
         h('p', {}, 'An artist’s proof is the trial print a printmaker pulls before the edition. Here every print waits for one last block, the red one, and you carve it.'),
-        h('p', {}, `Every picture, sound and level is made in code for this game. The backdrops are woodcut re-compositions after paintings and prints in the public domain: ${this.campaign.rooms.map((r) => `${r.room} after ${r.artist}${r.years ? ` (${r.years})` : ''}`).join('; ')}.`),
+        h('p', {}, `Every picture, sound and level is made in code for this game. The backdrops are woodcut re-compositions after paintings and prints in the public domain: ${[...this.campaign.rooms, ...(this.campaign.bonus.length ? [this.campaign.bonusRoom] : [])].map((r) => `${r.room} after ${r.artist}${r.years ? ` (${r.years})` : ''}`).join('; ')}.`),
         h('p', {}, 'The rolling physics is a port of the inkroll research environment, kept identical to it and checked by its tests.'),
         h('nav', { class: 'menu' }, this.btn('Back', () => this.showTitle(), 'primary back'))));
     this.setScreen(el, 'title');

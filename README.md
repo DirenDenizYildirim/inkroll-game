@@ -60,6 +60,7 @@ node tools/solve.mjs w1-3        # replay a level's guides, record solutions/w1-
 node tools/difficulty.mjs --all  # per guide: time window to draw it; least ink; checkpoint stretches
 node tools/sloppy.mjs --all      # 24 clumsy-hand runs per level: clean rate and where it falls
 node tools/shoot.mjs <url> out.png --size 1280x720   # Playwright screenshot
+node tools/shots.mjs             # every menu and level from dist/game.html, plus a contact sheet
 ```
 
 - **Level editor:** with `npm run serve` running, open <http://localhost:8000/editor.html>.
