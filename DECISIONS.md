@@ -340,3 +340,27 @@ at a respawn and a retry meets the same timing. The game shows wind only through
 and shape: carved streaks that drift downwind, fall faint and still while a gust rests,
 and stir 0.6 s before it blows. Tests cover tail, head and updrafts, a box the hero has
 not reached, gust timing and events, burrs drifting, and validation.
+
+**45. The stand-in player in wind.** Two rules were added for Room V, so the stand-in
+does what a person would do. When a headwind blows the hero back past a dash mark, it
+dashes again. When the hero rocks back and forth for 8 s without getting further, that
+counts as a fall, the same as the 2 s stuck rule. Without these rules, a missed dash in
+V.1 was a run that never ended rather than a retry. The stand-in stays a weak measure
+for levels that are puzzles more than tests of the hand (V.3's brakes), and docs/WORLD5.md
+says so beside the numbers.
+
+**46. Room V: wind changes the answer, not the verbs.** Headwinds and tailwinds come
+first, then gaps where the wind decides between kick and bridge, then brakes in a storm,
+updrafts, downdrafts, burrs in a gale, and a finale that pairs each wind with an earlier
+room's answer. Four layout rules came out of the drafts:
+
+- A column carries the hero to its top, so a column's top stands above the ledge beyond
+  it and reaches about 0.8 m over the ledge.
+- Burrs hang only in headwinds. A tailwind blows a burr ahead of the hero and onto the
+  hero's own lines.
+- In a tailwind a wall must reach below the thorn face, or end above the passage so the
+  hero rolls under it.
+- Checkpoints in wind carry a respawn speed, and dash marks sit after them.
+
+V.7's steam column has a fast line through it as well as the slow ride. The recorded
+solution and par take the fast line. Details in docs/WORLD5.md.
