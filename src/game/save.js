@@ -12,8 +12,13 @@ export const DEFAULT_SETTINGS = {
   keys: { dash: ['Space'], restart: ['KeyR'], back: ['Backspace'], pause: ['Escape', 'KeyP'] },
 };
 
+// A new save starts with fewer effects if the system asks for reduced motion.
 function blank() {
-  return { levels: {}, settings: structuredClone(DEFAULT_SETTINGS) };
+  const settings = structuredClone(DEFAULT_SETTINGS);
+  try {
+    settings.reduceMotion = !!(globalThis.matchMedia && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  } catch {}
+  return { levels: {}, settings };
 }
 
 export class Save {
