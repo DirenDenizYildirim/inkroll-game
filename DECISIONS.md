@@ -380,3 +380,28 @@ contact model. Doors and switches start every life as the level sets them, so a 
 meets the same room. The link between a door and its switches is shown by a carved sign,
 a shape rather than a colour, so it stays readable to colour-blind players. Physics opens
 and shuts a door at once, and the drawing eases it over about a tenth of a second.
+
+**48. Room VI: switches change what the verbs are for.** Plates come first, then signs
+pressed with ink, then switches that work against the player (trapdoors, floors that
+need holding, plates to avoid), burrs as weights, holds as clocks, switches in the wind,
+and a finale with every idea from the room. Five layout rules came out of the drafts:
+
+- A floor over a pit is a flat door. A plain door is a floor that drops while its switch
+  is on. A `closes` door is a floor that stands only while its switch is held. The
+  carved sign is struck through for the second kind, so the player can tell them apart
+  before stepping on.
+- A respawn clears the burrs dropped before the checkpoint (41). So no checkpoint sits
+  between a burr's drop and the plate it must press, when a gate before the checkpoint
+  needs that plate. VI.4 has a single checkpoint because of this.
+- Every switch that a burr or the wind is meant to work can also be held with a line, so
+  no level waits on physics to go the player's way.
+- Between a plate and its gate the wind is steady, not gusting. A gust made a route
+  depend on the wind's phase, which a player cannot read in time.
+- A burr rocked by a gust sits in a bowl with a tilted floor and a vertical back wall,
+  so the gust rocks it off its plate and the slope brings it back, instead of throwing it
+  out.
+
+Levels are still laid out through throwaway scripts (33). From VI.3 on, a guide in those
+scripts can be tied to a seed, so a seed route can add a guide (a later tick, a dash)
+or drop one. That stays in the scripts: the level file keeps plain guides, and the
+recorded solution is the all-seed route. Details in docs/WORLD6.md.
