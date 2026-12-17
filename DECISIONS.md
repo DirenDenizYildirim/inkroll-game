@@ -405,3 +405,41 @@ Levels are still laid out through throwaway scripts (33). From VI.3 on, a guide 
 scripts can be tied to a seed, so a seed route can add a guide (a later tick, a dash)
 or drop one. That stays in the scripts: the level file keeps plain guides, and the
 recorded solution is the all-seed route. Details in docs/WORLD6.md.
+
+**49. The Print Room: bonus plates opened by seeds, each with two real routes.** The
+brief asks for a few bonus levels. There are four, hung in a fifth gallery section, the
+Print Room. Notes in docs/PRINTS.md.
+
+- Plates open at 20, 40, 60 and 80 seeds, not when a room is finished. Seeds were only
+  a seal before. Now they buy something. The last plate opens at 80 of the rooms' 126
+  seeds, so nobody has to collect every seed to see it. The completion card names any
+  plate the run has just opened. After a plate, *Next* goes to the following plate only
+  if it is already open.
+- Each plate mixes ideas from several rooms and has a safe route and a bold one. The
+  safe route uses the rooms' answers (brake, ramp and dash, umbrella, tick a switch).
+  The bold route takes a bigger line, skips part of the road and passes the seeds. Par
+  is set from the bold route (1.15 × its time, as in every room), so a par seal means
+  taking it. On ★1, ★3 and ★4 the bold route is six to seven seconds faster.
+- The backdrops are after prints, not paintings: Dürer, Rembrandt and Piranesi. A
+  two-block woodcut fits a print better than a painting. The completion label says
+  "after the print". The room has its own music, in D minor.
+- In the authoring scripts, a guide's `with` key now takes a list of seeds, and a
+  seed can swap one guide for another. ★4's fast pit route uses a gentler ramp at the
+  step, because the steep one launches a fast hero into the lintel. Every combination of
+  seeds is run, wins, and collects exactly its own seeds. The level file still holds
+  plain guides, and the recorded solution is the all-seed route.
+
+**50. Finishing touches: a way back when stuck, motion, and a screenshot sweep.**
+
+- When the hero stays within 1.5 m of one spot for three seconds, a note under the HUD
+  names the Last checkpoint key, or on touch screens the pause menu's button. The
+  levels never trap the hero, but a missed ramp can leave it rocking in a hollow. A new
+  player may not know a key that drops it back a few seconds.
+- A new save starts with *Fewer effects* on if the system asks for reduced motion. The
+  player can still change it. With it on, the wood chips, the bursts and the cards'
+  drop-in are left out.
+- `tools/shots.mjs` opens the offline build itself. It shoots the title, gallery,
+  settings, About, a completion card and every level with its guides playing, then lays
+  them out on one contact sheet. A page error anywhere fails it. So the single-file
+  build gets the same smoke test as the dev pages, and a backdrop or level that broke
+  shows up at a glance.
