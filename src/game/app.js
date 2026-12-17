@@ -341,41 +341,50 @@ export class App {
     this.hideCard();
     this.session = null;
     const save = this.save;
-    const rooms = this.campaign.rooms.map((room) => {
-      const cards = room.levels.map((e) => {
-        const open = this.campaign.unlocked(e.id, save);
-        const s = save.seals(e.id, e.seeds);
-        const level = this.campaign.level(e.id);
-        const frame = h('div', { class: 'frame' });
-        if (open) {
-          // paintings print lazily so the wall appears at once
-          requestAnimationFrame(() => setTimeout(() => frame.append(thumbnail(e, level)), 0));
-        } else frame.append(h('div', { class: 'veil' }, h('span', {}, 'Finish ', h('b', {}, this.campaign.order[this.campaign.order.indexOf(e) - 1].label), ' to hang this one')));
-        return h('button', {
-          class: `card${open ? '' : ' locked'}`,
-          disabled: !open,
-          'data-id': e.id,
-          onclick: () => {
-            this.sound.ui('click');
-            this.play(e);
-          },
+    const card = (e) => {
+      const open = this.campaign.unlocked(e.id, save);
+      const s = save.seals(e.id, e.seeds);
+      const level = this.campaign.level(e.id);
+      const frame = h('div', { class: 'frame' });
+      if (open) {
+        // paintings print lazily so the wall appears at once
+        requestAnimationFrame(() => setTimeout(() => frame.append(thumbnail(e, level)), 0));
+      } else if (e.room < 0) {
+        frame.append(h('div', { class: 'veil' }, h('span', {}, 'Gather ', h('b', {}, String(e.needSeeds)), ' seeds to hang this one')));
+      } else frame.append(h('div', { class: 'veil' }, h('span', {}, 'Finish ', h('b', {}, this.campaign.order[this.campaign.order.indexOf(e) - 1].label), ' to hang this one')));
+      return h('button', {
+        class: `card${open ? '' : ' locked'}`,
+        disabled: !open,
+        'data-id': e.id,
+        onclick: () => {
+          this.sound.ui('click');
+          this.play(e);
         },
-        frame,
-        h('div', { class: 'label' },
-          h('div', { class: 'label-title' }, h('span', { class: 'num' }, e.label), ' ', e.name),
-          h('div', { class: 'label-art' }, e.art ? `${e.art.artist}, ${e.art.year}` : ''),
-          h('div', { class: 'label-seals' },
-            seal('done', s.done, 'Finished'),
-            seal('seeds', s.seeds, `Every seed (${s.seedCount}/${e.seeds})`),
-            seal('par', s.par, `Under par (${e.par} s)`),
-            h('span', { class: 'best' }, s.best !== null ? fmtTime(s.best) : ''))));
-      });
-      return h('section', { class: 'room' },
+      },
+      frame,
+      h('div', { class: 'label' },
+        h('div', { class: 'label-title' }, h('span', { class: 'num' }, e.label), ' ', e.name),
+        h('div', { class: 'label-art' }, e.art ? `${e.art.artist}, ${e.art.year}` : ''),
+        h('div', { class: 'label-seals' },
+          seal('done', s.done, 'Finished'),
+          seal('seeds', s.seeds, `Every seed (${s.seedCount}/${e.seeds})`),
+          seal('par', s.par, `Under par (${e.par} s)`),
+          h('span', { class: 'best' }, s.best !== null ? fmtTime(s.best) : ''))));
+    };
+    const rooms = this.campaign.rooms.map((room) =>
+      h('section', { class: 'room' },
         h('header', { class: 'room-head' },
           h('h2', {}, `Room ${room.numeral}`, h('span', { class: 'room-artist' }, room.artist)),
           h('p', { class: 'room-theme' }, room.theme)),
-        h('div', { class: 'wall' }, cards));
-    });
+        h('div', { class: 'wall' }, room.levels.map(card))));
+    if (this.campaign.bonus.length) {
+      const b = this.campaign.bonusRoom;
+      rooms.push(h('section', { class: 'room bonus' },
+        h('header', { class: 'room-head' },
+          h('h2', {}, b.room, h('span', { class: 'room-artist' }, b.artist)),
+          h('p', { class: 'room-theme' }, b.theme)),
+        h('div', { class: 'wall' }, this.campaign.bonus.map(card))));
+    }
     const el = h('div', { class: 'screen gallery' },
       h('div', { class: 'gallery-top' },
         this.btn('‹ Title', () => this.showTitle(), 'back small'),
@@ -397,7 +406,7 @@ export class App {
     this.hudSeeds.dataset.got = '';
     if (card) this.showCard(entry);
     else this.session.start();
-    this.sound.playMusic(`w${entry.room + 1}`);
+    this.sound.playMusic(entry.room >= 0 ? `w${entry.room + 1}` : 'prints');
   }
 
   showCard(entry) {
@@ -456,10 +465,12 @@ export class App {
   complete(session) {
     const { run, entry, level } = session;
     const isCampaign = !!this.campaign.find(entry.id);
+    const seedsBefore = this.save.totalSeeds();
     const news = isCampaign ? this.save.record(entry.id, { time: run.time, got: run.got, par: level.par }) : {};
     const s = isCampaign ? this.save.seals(entry.id, entry.seeds) : { done: true, seeds: run.got.every(Boolean), par: run.time <= level.par, best: run.time };
     const art = entry.art;
     const next = isCampaign ? this.campaign.next(entry.id) : null;
+    const hung = isCampaign ? this.campaign.opened(seedsBefore, this.save.totalSeeds()) : [];
     const seals = [
       ['done', s.done, 'Finished', news.first],
       ['seeds', s.seeds, `Every seed`, news.allSeeds],
@@ -481,6 +492,8 @@ export class App {
           h('dt', {}, 'Falls'), h('dd', {}, String(run.falls))),
         h('div', { class: 'ml-seals' }, seals.map(([k, on, name, isNew], i) =>
           h('div', { class: `ml-seal${isNew ? ' new' : ''}`, style: { '--i': i } }, seal(k, on), h('span', {}, name)))),
+        hung.length ? h('p', { class: 'ml-hung' }, `Newly hung in ${this.campaign.bonusRoom.room}: `,
+          hung.flatMap((e, i) => [i ? ', ' : '', h('b', {}, `${e.label} ${e.name}`)])) : null,
         h('nav', { class: 'menu row' },
           next && this.campaign.unlocked(next.id, this.save) ? this.btn('Next ›', () => this.play(next), 'primary') : this.btn('Gallery', () => this.showGallery(entry.id), 'primary'),
           this.btn('Again', () => this.restart()),

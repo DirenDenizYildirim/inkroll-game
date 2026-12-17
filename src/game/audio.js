@@ -16,6 +16,7 @@ const MOODS = {
   w4: { root: 55, bpm: 104, chords: [0, 5, 0, 10], seed: 53, scale: [0, 2, 3, 7, 9] }, // G dorian, i-IV-i-bVII over the drone: a Flemish village dance
   w5: { root: 52, bpm: 96, chords: [0, 10, 8, 10], seed: 71, scale: [0, 3, 5, 7, 10] }, // E aeolian, i-bVII-bVI-bVII: a squall on the Channel
   w6: { root: 58, bpm: 78, chords: [0, 4, 5, 7], seed: 89, scale: [0, 2, 4, 5, 9] }, // B-flat, I-iii-IV-V without a seventh: a quiet room in Delft, a hymn through the wall
+  prints: { root: 50, bpm: 70, chords: [0, 3, 10, 7], seed: 97, scale: [0, 2, 3, 5, 7, 10] }, // D minor, slow, with a raised turn: the print room, burin and press
 };
 
 export class Sound {

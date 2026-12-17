@@ -24,6 +24,7 @@ export class Campaign {
       levels: w.levels.map((id, li) => this.entry(id, wi, li)),
     }));
     this.bonus = (index.bonus || []).map((b, bi) => this.entry(b.id || b, -1, bi, b));
+    this.bonusRoom = index.bonusRoom || { room: 'Bonus', artist: '', theme: '' };
     this.order = this.rooms.flatMap((r) => r.levels);
   }
 
@@ -61,7 +62,14 @@ export class Campaign {
 
   next(id) {
     const i = this.order.findIndex((e) => e.id === id);
-    return i >= 0 && i + 1 < this.order.length ? this.order[i + 1] : null;
+    if (i >= 0) return i + 1 < this.order.length ? this.order[i + 1] : null;
+    const b = this.bonus.findIndex((e) => e.id === id);
+    return b >= 0 && b + 1 < this.bonus.length ? this.bonus[b + 1] : null;
+  }
+
+  // Bonus levels that a seed count of `after` opens and one of `before` did not.
+  opened(before, after) {
+    return this.bonus.filter((e) => e.needSeeds > before && e.needSeeds <= after);
   }
 
   // A level is open when the one before it in the room is done; each room opens when the
